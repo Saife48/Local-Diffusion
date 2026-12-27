@@ -102,12 +102,16 @@ rm -rf "${OUTPUT_DIR}"
 mkdir -p "${OUTPUT_DIR}/java/nz/mega/sdk" "${OUTPUT_DIR}/jniLibs/arm64-v8a"
 
 # The SDK's public Android binding layer includes maintained Java and Kotlin files.
+# MegaApiSwing is the official desktop GUI adapter and imports javax.swing,
+# which is not part of Android. The Android app uses MegaApiAndroid instead.
 find "${BINDING_SOURCE}" -maxdepth 1 -type f \
   \( -name '*.java' -o -name '*.kt' \) \
+  ! -name 'MegaApiSwing.java' \
   -exec cp -f {} "${OUTPUT_DIR}/java/nz/mega/sdk/" \;
 
 # SWIG-generated Java wrappers are produced by the official CMake build.
 find "${GENERATED_JAVA}" -maxdepth 1 -type f -name '*.java' \
+  ! -name 'MegaApiSwing.java' \
   -exec cp -f {} "${OUTPUT_DIR}/java/nz/mega/sdk/" \;
 
 cp -f "${LIBRARY}" "${OUTPUT_DIR}/jniLibs/arm64-v8a/libmega.so"
@@ -121,7 +125,9 @@ Android native API baseline: 28
 SDK source: https://github.com/meganz/sdk
 EOF
 
-# Fail early if the Java API or native library is missing from the staged output.
+# Fail early if the Android API or native library is missing from the staged output.
+# The desktop Swing adapter must never enter the Android Java source set.
+[[ ! -e "${OUTPUT_DIR}/java/nz/mega/sdk/MegaApiSwing.java" ]] || fail "Desktop-only MegaApiSwing.java was staged into the Android source set."
 for required in MegaApiJava.java MegaApiAndroid.java MegaRequestListenerInterface.kt MegaTransferListenerInterface.kt; do
   [[ -s "${OUTPUT_DIR}/java/nz/mega/sdk/${required}" ]] || fail "Required SDK binding is missing: ${required}"
 done
