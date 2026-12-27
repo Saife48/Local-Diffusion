@@ -7,6 +7,7 @@ import 'package:ffi/ffi.dart';
 import 'package:gal/gal.dart';
 import 'utils.dart';
 import 'generation_history_store.dart';
+import 'cloud_backup_client.dart';
 import 'ffi_bindings.dart';
 import 'stable_diffusion_service.dart';
 import 'sd_image.dart';
@@ -863,6 +864,15 @@ class Img2ImgProcessor {
       // History is optional: never prevent the original gallery save.
       print('Could not save generation history: $error');
     }
+
+    // If the user opted in, queue an encrypted MEGA upload independently of
+    // the local-history switch. Cloud failures never block the gallery save.
+    unawaited(CloudBackupClient.enqueueGeneratedImage(
+      imageBytes: bytes.buffer.asUint8List(),
+      width: width,
+      height: height,
+      mode: generationMode,
+    ));
 
     final seedString = StableDiffusionService.lastUsedSeed != null
         ? '_seed${StableDiffusionService.lastUsedSeed}'
