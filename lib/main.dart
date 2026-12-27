@@ -2763,48 +2763,50 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                         const SizedBox(height: 16),
 
                         // Skip Layer Start Slider
-                        Row(
-                          children: [
-                            const Text('Skip Layer Start'),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ShadSlider(
+                        SettingHelp(
+                          message: 'The fraction of the sampling process at which Skip Layer Guidance begins. It matters only when SLG is active.',
+                          child: Row(
+                            children: [
+                              const Text('Skip Layer Start'),
+                              const SizedBox(width: 8),
+                              Expanded(child: ShadSlider(
                                 initialValue: skipLayerStart,
                                 min: 0.0,
                                 max: 1.0,
-                                divisions: 100, // 1.0 / 0.01 = 100
+                                divisions: 100,
                                 onChanged: (v) {
                                   if (v < skipLayerEnd) {
                                     setState(() => skipLayerStart = v);
                                   }
                                 },
-                              ),
-                            ),
-                            Text(skipLayerStart.toStringAsFixed(2)),
-                          ],
+                              )),
+                              Text(skipLayerStart.toStringAsFixed(2)),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
 
                         // Skip Layer End Slider
-                        Row(
-                          children: [
-                            const Text('Skip Layer End'),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ShadSlider(
+                        SettingHelp(
+                          message: 'The fraction of the sampling process at which Skip Layer Guidance stops. It must remain greater than Skip Layer Start.',
+                          child: Row(
+                            children: [
+                              const Text('Skip Layer End'),
+                              const SizedBox(width: 8),
+                              Expanded(child: ShadSlider(
                                 initialValue: skipLayerEnd,
                                 min: 0.0,
                                 max: 1.0,
-                                divisions: 100, // 1.0 / 0.01 = 100
+                                divisions: 100,
                                 onChanged: (v) {
                                   if (v > skipLayerStart) {
                                     setState(() => skipLayerEnd = v);
                                   }
                                 },
-                              ),
-                            ),
-                            Text(skipLayerEnd.toStringAsFixed(2)),
-                          ],
+                              )),
+                              Text(skipLayerEnd.toStringAsFixed(2)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -2816,79 +2818,43 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
 
             const SizedBox(height: 16),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                const Text('Use ControlNet'),
-                const SizedBox(width: 8),
-                ShadSwitch(
-                  value: useControlNet,
-                  onChanged: (isModelLoading || isGenerating)
-                      ? null // Disable switch while loading or generating
-                      : (bool v) {
-                          setState(() {
-                            useControlNet = v;
-                            // Only reinitialize if a main model is already loaded
-                            if (_processor != null) {
-                              String currentModelPath = _processor!.modelPath;
-                              bool currentFlashAttention =
-                                  _processor!.useFlashAttention;
-                              SDType currentModelType = _processor!.modelType;
-                              Schedule currentSchedule = _processor!.schedule;
-
-                              if (v) {
-                                // Enabling ControlNet
-                                // Reload ONLY if a ControlNet model path is actually set.
-                                // If _controlNetPath is null, enabling the switch does nothing yet.
-                                if (_controlNetPath != null) {
-                                  print(
-                                      "Re-initializing processor to ENABLE ControlNet with path: $_controlNetPath");
-                                  _initializeProcessor(
-                                    currentModelPath,
-                                    currentFlashAttention,
-                                    currentModelType,
-                                    currentSchedule,
-                                  );
-                                } else {
-                                  print(
-                                      "Enabled ControlNet switch, but no ControlNet model loaded. No reload needed.");
-                                }
-                              } else {
-                                // Disabling ControlNet
-                                // Reload ONLY if a ControlNet model path was previously set.
-                                if (_controlNetPath != null) {
-                                  print(
-                                      "Re-initializing processor to DISABLE ControlNet. Original path was: $_controlNetPath");
-                                  String? originalControlNetPath =
-                                      _controlNetPath; // Store original path
-                                  _controlNetPath =
-                                      null; // Temporarily remove path for reload
-
-                                  _initializeProcessor(
-                                    currentModelPath,
-                                    currentFlashAttention,
-                                    currentModelType,
-                                    currentSchedule,
-                                  );
-
-                                  // DO NOT restore the path. Clear it permanently when disabling.
-                                  // _controlNetPath = originalControlNetPath;
-                                  // Remove the loaded indicator regardless of reload
+            SettingHelp(
+              message: 'ControlNet adds guidance from a reference image, such as edges or pose structure. It requires a compatible ControlNet model to be loaded. Enabling the switch alone does not load a model.',
+              child: Row(
+                children: [
+                  const Text('Use ControlNet'),
+                  const SizedBox(width: 8),
+                  ShadSwitch(
+                    value: useControlNet,
+                    onChanged: (isModelLoading || isGenerating)
+                        ? null
+                        : (bool v) {
+                            setState(() {
+                              useControlNet = v;
+                              if (_processor != null) {
+                                String currentModelPath = _processor!.modelPath;
+                                bool currentFlashAttention = _processor!.useFlashAttention;
+                                SDType currentModelType = _processor!.modelType;
+                                Schedule currentSchedule = _processor!.schedule;
+                                if (v) {
+                                  if (_controlNetPath != null) {
+                                    _initializeProcessor(currentModelPath,
+                                        currentFlashAttention, currentModelType, currentSchedule);
+                                  }
+                                } else if (_controlNetPath != null) {
+                                  _controlNetPath = null;
+                                  _initializeProcessor(currentModelPath,
+                                      currentFlashAttention, currentModelType, currentSchedule);
                                   loadedComponents.remove('ControlNet');
                                 } else {
-                                  print(
-                                      "Disabled ControlNet switch, but no ControlNet model was loaded anyway. No reload needed.");
-                                  // Still remove the indicator if it somehow exists
                                   loadedComponents.remove('ControlNet');
                                 }
                               }
-                            } else {
-                              print(
-                                  "ControlNet switch toggled, but no main model loaded. No action taken.");
-                            }
-                          });
-                        },
-                ),
-              ],
+                            });
+                          },
+                  ),
+                ],
+              ),
             ),
             if (useControlNet) ...[
               const SizedBox(height: 16),
