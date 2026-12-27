@@ -290,6 +290,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   int width = 512;
   int height = 512;
   String seed = "-1";
+  int _batchCount = 1;
+  int _batchTotal = 1;
+  int _batchIndex = 0;
+  int _batchRemaining = 0;
+  Map<String, dynamic>? _batchRequest;
   String prompt = '';
   String negativePrompt = '';
   double progress = 0;
@@ -759,42 +764,138 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
     });
 
     _processor!.generationResultStream.listen((result) async {
-      // Use new stream
-      final ui.Image image = result['image']; // Extract image from map
-      final String? generationTime =
-          result['generationTime']; // Extract time from map
-
+      final ui.Image image = result['image'];
+      final String? generationTime = result['generationTime'];
+      final request = _batchRequest;
+      final hasNext = _batchRemaining > 0;
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await GenerationKeepAlive.stop();
 
       _generationStopwatch.stop();
+      if (!hasNext) {
+        await GenerationKeepAlive.stop();
+      }
+
+      final savedPrompt = (request?['prompt'] as String?) ?? prompt;
+      final savedWidth = (request?['width'] as int?) ?? width;
+      final savedHeight = (request?['height'] as int?) ?? height;
+      final savedSamplerIndex = (request?['sampleMethod'] as int?) ?? 0;
+      final savedSampler = SampleMethod.values.firstWhere(
+        (method) => method.index == savedSamplerIndex,
+        orElse: () => SampleMethod.EULER_A,
+      );
+
       setState(() {
-        isGenerating = false;
+        isGenerating = hasNext;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
         _isGeneratedImageVisible = true;
-        // Update status using the extracted time
-        status = generationTime != null
-            ? 'Generation completed in $generationTime'
-            : 'Generation complete';
-        _showLogsButton = true; // Show the log button
+        status = hasNext
+            ? 'Variant ${_batchIndex + 1}/$_batchTotal saved • preparing next'
+            : (generationTime != null
+                ? 'Generation completed in $generationTime'
+                : 'Generation complete');
+        _showLogsButton = !hasNext;
       });
 
-      // Save the extracted image
       await _processor!.saveGeneratedImage(
         image,
-        prompt,
-        width,
-        height,
-        SampleMethod.values.firstWhere(
-          (method) =>
-              method.displayName.toLowerCase() == samplingMethod.toLowerCase(),
-          orElse: () => SampleMethod.EULER_A,
-        ),
+        savedPrompt,
+        savedWidth,
+        savedHeight,
+        savedSampler,
         generationMode: 'Text to Image',
       );
 
-      // No need for the redundant status update here
+      if (hasNext) {
+        _batchRemaining--;
+        _batchIndex++;
+        await _runNextBatchImage();
+      } else {
+        _batchRequest = null;
+        _batchIndex = 0;
+        _batchRemaining = 0;
+        _batchTotal = 1;
+      }
     });
+  }
+
+  /// Sends one image from the current sequential batch to the already-loaded model.
+  /// Each result is saved before the next request is sent, keeping peak memory
+  /// close to a normal single-image generation.
+  Future<void> _runNextBatchImage() async {
+    final request = _batchRequest;
+    final processor = _processor;
+    if (!mounted || request == null || processor == null) {
+      _batchRequest = null;
+      _batchRemaining = 0;
+      _batchIndex = 0;
+      _batchTotal = 1;
+      if (mounted) {
+        setState(() {
+          isGenerating = false;
+          status = 'Batch stopped';
+        });
+      }
+      await GenerationKeepAlive.stop();
+      return;
+    }
+
+    final baseSeed = request['seed'] as int;
+    final nextSeed = baseSeed == -1 ? -1 : baseSeed + _batchIndex;
+
+    if (_batchIndex == 0) {
+      await GenerationKeepAlive.start();
+    }
+
+    _generationStopwatch
+      ..reset()
+      ..start();
+    _stepsPerSecond = null;
+
+    if (_batchIndex > 0) {
+      setState(() {
+        progress = 0;
+        status = 'Generating variant ${_batchIndex + 1}/$_batchTotal...';
+        _generationLogs = [];
+        _showLogsButton = false;
+      });
+    }
+
+    try {
+      await processor.generateImage(
+        prompt: request['prompt'] as String,
+        negativePrompt: request['negativePrompt'] as String,
+        cfgScale: request['cfgScale'] as double,
+        sampleSteps: request['sampleSteps'] as int,
+        width: request['width'] as int,
+        height: request['height'] as int,
+        seed: nextSeed,
+        sampleMethod: request['sampleMethod'] as int,
+        clipSkip: request['clipSkip'] as int,
+        eta: request['eta'] as double,
+        guidance: request['guidance'] as double,
+        slgScale: request['slgScale'] as double,
+        skipLayersText: request['skipLayersText'] as String?,
+        skipLayerStart: request['skipLayerStart'] as double,
+        skipLayerEnd: request['skipLayerEnd'] as double,
+        controlImageData: request['controlImageData'] as Uint8List?,
+        controlImageWidth: request['controlImageWidth'] as int?,
+        controlImageHeight: request['controlImageHeight'] as int?,
+        controlStrength: request['controlStrength'] as double,
+        batchCount: 1,
+      );
+    } catch (error) {
+      _batchRequest = null;
+      _batchRemaining = 0;
+      _batchIndex = 0;
+      _batchTotal = 1;
+      await GenerationKeepAlive.stop();
+      if (mounted) {
+        setState(() {
+          isGenerating = false;
+          status = 'Batch generation stopped: $error';
+        });
+      }
+    }
   }
 
   // New method to handle loading errors centrally
@@ -839,6 +940,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   // Central function to reset the state
   void _resetState() {
     _processor?.dispose(); // Dispose the processor if it exists
+    _batchRequest = null;
+    _batchRemaining = 0;
+    _batchIndex = 0;
+    _batchTotal = 1;
 
     setState(() {
       _processor = null; // Set processor to null
@@ -3639,6 +3744,37 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ),
             ),
             const SizedBox(height: 16),
+            SettingHelp(
+              message: 'Generate 1–4 image variants sequentially using the same loaded model. Each image is saved separately. This does not make one image faster; it avoids manually restarting each variation. A fixed seed increments by one per image, while -1 requests a fresh random seed for every image.',
+              child: Row(
+                children: [
+                  const Text('Variants per run'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ShadSelect<int>(
+                      placeholder: Text(_batchCount.toString()),
+                      enabled: !(isModelLoading || isGenerating),
+                      options: [1, 2, 3, 4]
+                          .map(
+                            (count) => ShadOption(
+                              value: count,
+                              child: Text('$count image${count == 1 ? '' : 's'}'),
+                            ),
+                          )
+                          .toList(),
+                      selectedOptionBuilder: (context, value) =>
+                          Text(value.toString()),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _batchCount = value);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             ShadAccordion<Map<String, dynamic>>(
               children: [
                 ShadAccordionItem<Map<String, dynamic>>(
@@ -3794,42 +3930,40 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                     }
                     // --- End Skip Layers Formatting ---
 
-                    _generationStopwatch
-                      ..reset()
-                      ..start();
-                    _stepsPerSecond = null;
-                    await GenerationKeepAlive.start();
-                    _processor!.generateImage(
-                      prompt: prompt,
-                      negativePrompt: negativePrompt,
-                      cfgScale: cfg,
-                      sampleSteps: steps,
-                      width: width,
-                      height: height,
-                      seed: int.tryParse(seed) ?? -1,
-                      sampleMethod: SampleMethod.values
-                          .firstWhere(
-                            (method) =>
-                                method.displayName.toLowerCase() ==
-                                samplingMethod.toLowerCase(),
-                            orElse: () => SampleMethod.EULER_A,
-                          )
-                          .index,
-                      // Pass new parameters
-                      clipSkip: clipSkip.toInt(),
-                      eta: eta,
-                      guidance: guidance,
-                      slgScale: slgScale,
-                      skipLayersText:
-                          formattedSkipLayers, // Pass formatted string or null
-                      skipLayerStart: skipLayerStart,
-                      skipLayerEnd: skipLayerEnd,
-                      // Existing control parameters
-                      controlImageData: finalControlBytes,
-                      controlImageWidth: finalControlWidth,
-                      controlImageHeight: finalControlHeight,
-                      controlStrength: controlStrength,
-                    );
+                    final sampleMethodIndex = SampleMethod.values
+                        .firstWhere(
+                          (method) =>
+                              method.displayName.toLowerCase() ==
+                              samplingMethod.toLowerCase(),
+                          orElse: () => SampleMethod.EULER_A,
+                        )
+                        .index;
+
+                    _batchRequest = {
+                      'prompt': prompt,
+                      'negativePrompt': negativePrompt,
+                      'cfgScale': cfg,
+                      'sampleSteps': steps,
+                      'width': width,
+                      'height': height,
+                      'seed': int.tryParse(seed) ?? -1,
+                      'sampleMethod': sampleMethodIndex,
+                      'clipSkip': clipSkip.toInt(),
+                      'eta': eta,
+                      'guidance': guidance,
+                      'slgScale': slgScale,
+                      'skipLayersText': formattedSkipLayers,
+                      'skipLayerStart': skipLayerStart,
+                      'skipLayerEnd': skipLayerEnd,
+                      'controlImageData': finalControlBytes,
+                      'controlImageWidth': finalControlWidth,
+                      'controlImageHeight': finalControlHeight,
+                      'controlStrength': controlStrength,
+                    };
+                    _batchTotal = _batchCount;
+                    _batchIndex = 0;
+                    _batchRemaining = _batchCount - 1;
+                    await _runNextBatchImage();
                   },
                   child: const Text('Generate'),
                 ),

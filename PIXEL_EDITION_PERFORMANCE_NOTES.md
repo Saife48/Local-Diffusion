@@ -31,3 +31,7 @@ Until such tests are performed, CPU remains the baseline. Do not interpret a bac
 5. Validate MEGA login, upload, retry, and restore on-device. A successful APK build only verifies compilation and packaging.
 
 No performance improvement should be claimed until these tests are recorded.
+
+## Sequential image variants
+
+Text-to-Image now has an optional 1–4 variant queue. It sends one normal single-image request at a time to the already-loaded model, waits for the result to be saved, then starts the next request. For a fixed seed, subsequent variants use seed + 1; seed -1 asks the native engine for a fresh random seed each time. This is a usability feature, not a per-image speedup. It avoids native multi-image output handling because the current Dart FFI path reads and frees only one returned SDImage structure.
