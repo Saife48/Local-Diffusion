@@ -509,6 +509,31 @@ done
                 alignment: Alignment.centerLeft,
                 child: Text('Thermal sensors',
                     style: Theme.of(context).textTheme.titleSmall)),
+            if (hottest != null && hottest.celsius >= 65)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.thermostat,
+                      size: 18,
+                      color: hottest.celsius >= 80
+                          ? Colors.redAccent
+                          : Colors.orange,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        hottest.celsius >= 80
+                            ? 'High thermal-zone reading. Consider pausing generation and letting the phone cool before continuing.'
+                            : 'Elevated thermal-zone reading. Long generations may add heat; consider shorter runs or a lower resolution.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (hottest == null)
               const Align(
                   alignment: Alignment.centerLeft,
