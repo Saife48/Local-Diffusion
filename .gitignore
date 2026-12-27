@@ -41,3 +41,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android signing credentials: keep release private keys out of Git
+*.jks
+*.keystore
+key.properties
