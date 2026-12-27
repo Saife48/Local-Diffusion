@@ -41,7 +41,8 @@ if (pixelReleaseRequested && !pixelSigningReady) {
     )
 }
 
-File pixelReleaseKeystore = new File(rootProject.buildDir, "pixel-edition-release-v1.jks")
+File signingTempDirectory = new File(System.getenv("RUNNER_TEMP") ?: System.getProperty("java.io.tmpdir"))
+File pixelReleaseKeystore = new File(signingTempDirectory, "pixel-edition-release-v1.jks")
 if (pixelSigningReady) {
     try {
         pixelReleaseKeystore.parentFile.mkdirs()
