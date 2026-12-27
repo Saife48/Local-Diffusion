@@ -55,7 +55,7 @@ The release Gradle configuration now refuses to build a release APK unless all f
 
 The previous private keys cannot be recovered from an APK; APKs contain the public signing certificate, not the private key. Because the new permanent key has a different certificate, Android will not accept its first APK as an update over an old Pixel Edition installation.
 
-Before migrating, copy any models, custom files, presets or images stored only inside Pixel Edition's app-private storage to a safe shared-storage location. Then:
+The main model directory is `/storage/emulated/0/Local Diffusion/Models`, which is outside the app package and should remain after uninstalling. Generated images saved to the shared gallery also remain. App-private items such as Generation History and Saved Generation Presets are removed with the old app, so export or manually preserve anything important from those features before migrating. Then:
 
 1. Complete the four GitHub Actions secrets above.
 2. Build and download the first APK signed with the new permanent key.
