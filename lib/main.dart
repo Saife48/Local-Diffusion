@@ -764,7 +764,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       setState(() {
         isGenerating = false;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
-        _isGeneratedImageVisible = true; _isGeneratedImageVisible = true;
+        _isGeneratedImageVisible = true;
         // Update status using the extracted time
         status = generationTime != null
             ? 'Generation completed in $generationTime'
