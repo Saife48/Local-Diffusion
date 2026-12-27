@@ -11,6 +11,7 @@ import 'cloud_backup_client.dart';
 import 'ffi_bindings.dart';
 import 'stable_diffusion_service.dart';
 import 'sd_image.dart';
+import 'pixel_edition_preferences.dart';
 
 // Global variables for the isolate
 SendPort? _globalSendPort;
@@ -130,7 +131,7 @@ class StableDiffusionProcessor {
   final int? controlImageHeight;
   final double controlStrength;
   final bool isDiffusionModelType; // Added flag for model type
-  final int cpuThreads; // 0 preserves the original automatic native default
+  final int cpuThreads; // Resolved before the inference isolate is started.
 
   late Isolate _sdIsolate;
   late SendPort _sdSendPort;
@@ -179,8 +180,9 @@ class StableDiffusionProcessor {
     this.controlImageHeight,
     this.controlStrength = 0.9,
     required this.isDiffusionModelType, // Added parameter
-    this.cpuThreads = 0,
-  }) {
+    int? cpuThreads,
+  }) : cpuThreads = cpuThreads ??
+            PixelEditionPreferences.instance.effectiveCpuThreads {
     _initializeIsolate();
   }
 
@@ -421,7 +423,7 @@ class StableDiffusionProcessor {
               final configuredThreads = (message['cpuThreads'] as int?) ?? 0;
               final nThreads = configuredThreads > 0
                   ? configuredThreads
-                  : FFIBindings.getCores() * 2;
+                  : FFIBindings.getCores();
 
               ctx = FFIBindings.newSdCtx(
                 modelPathUtf8, // 1

@@ -18,6 +18,7 @@ import 'package:before_after/before_after.dart';
 import 'img2img_page.dart';
 import 'main.dart';
 import 'photomaker_page.dart';
+import 'pixel_edition_preferences.dart';
 
 class UpscalerPage extends StatefulWidget {
   const UpscalerPage({super.key});
@@ -162,7 +163,7 @@ class _UpscalerPageState extends State<UpscalerPage> {
 
     _processor = UpscalerProcessor(
       modelPath: selectedModel,
-      nThreads: FFIBindings.getCores() * 2,
+      nThreads: PixelEditionPreferences.instance.effectiveCpuThreads,
       wtype: SDType.NONE,
     );
 

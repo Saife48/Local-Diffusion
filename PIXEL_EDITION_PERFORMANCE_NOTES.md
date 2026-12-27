@@ -1,0 +1,33 @@
+# Pixel Edition performance and device-tuning notes
+
+## Current scope
+
+Pixel Edition targets the Google Pixel 7 Pro (Tensor G2, 12 GB RAM, Mali-G710 MP7). The application currently ships prebuilt ARM64 native inference libraries. This repository does not contain the Stable Diffusion C/C++ engine source used to compile those libraries, so Flutter-side changes cannot safely rebuild its CPU kernels or add native GPU features.
+
+## CPU worker profiles
+
+The app now exposes three optional app-level worker-count profiles:
+
+- **Cool & Quiet:** up to 4 inference workers.
+- **Balanced:** up to 6 inference workers.
+- **Max throughput:** all cores reported by the native engine.
+
+The previous code multiplied the native physical-core count by two in several model-loading paths. That may oversubscribe a phone CPU. The new policy uses the reported core count as the upper bound and applies the selected profile consistently to text-to-image, img2img-family modes, and the upscaler.
+
+These profiles are starting points, not benchmark claims. Tensor G2 is heterogeneous; a worker count does not guarantee that workers run on the fastest cores. The app does not change CPU affinity, frequencies, voltage, governors, or kernel parameters.
+
+## GPU status
+
+CPU, Vulkan, and OpenCL libraries are present in the ARM64 app package. A library being present or loadable is not proof of successful Mali-G710 inference acceleration. Vulkan/OpenCL require real-device compatibility and performance tests with the same model, prompt, dimensions, steps, sampler, seed, and thermal starting condition.
+
+Until such tests are performed, CPU remains the baseline. Do not interpret a backend label as a measured speed improvement.
+
+## What still needs device testing
+
+1. Compare 4, 6, and all detected worker counts with the same SD 1.5 model and fixed generation settings.
+2. Record generation time, steps per second, peak RAM, CPU frequency/usage, and thermal readings.
+3. Repeat each run after cooling the device to reduce thermal carry-over.
+4. Test Vulkan and OpenCL separately, verify that the active backend did not silently fall back, and compare image correctness as well as speed.
+5. Validate MEGA login, upload, retry, and restore on-device. A successful APK build only verifies compilation and packaging.
+
+No performance improvement should be claimed until these tests are recorded.

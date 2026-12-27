@@ -27,12 +27,14 @@ import 'generation_keep_alive.dart';
 import 'generation_preset_store.dart';
 import 'generated_preview_panel.dart';
 import 'generation_history_page.dart';
+import 'pixel_edition_preferences.dart';
+import 'pixel_settings_page.dart';
 
-void main() {
-  // Ensure Flutter bindings are initialized
+Future<void> main() async {
+  // Load native bindings and saved Pixel Edition preferences before startup.
   WidgetsFlutterBinding.ensureInitialized();
-  // Initialize FFI bindings with the default backend BEFORE running the app
   FFIBindings.initializeBindings('CPU');
+  await PixelEditionPreferences.instance.load();
   runApp(const MyApp());
 }
 
@@ -107,21 +109,24 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return ShadApp(
-      darkTheme: ShadThemeData(
-        brightness: Brightness.dark,
-        colorScheme: const ShadSlateColorScheme.dark(),
+    final preferences = PixelEditionPreferences.instance;
+    return AnimatedBuilder(
+      animation: preferences,
+      builder: (context, _) => ShadApp(
+        theme: preferences.themeFor(Brightness.light),
+        darkTheme: preferences.themeFor(Brightness.dark),
+        themeMode: preferences.themeMode,
+        home: _isLoading
+            ? const Scaffold(
+                body: Center(
+                    child:
+                        CircularProgressIndicator())) // Show loading indicator initially
+            : _hasPermission
+                ? const StableDiffusionApp()
+                : PermissionRequiredScreen(
+                    onRequestPermission:
+                        _requestManageStoragePermission), // Pass the request function
       ),
-      home: _isLoading
-          ? const Scaffold(
-              body: Center(
-                  child:
-                      CircularProgressIndicator())) // Show loading indicator initially
-          : _hasPermission
-              ? const StableDiffusionApp()
-              : PermissionRequiredScreen(
-                  onRequestPermission:
-                      _requestManageStoragePermission), // Pass the request function
     );
   }
 }
@@ -553,7 +558,8 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
     super.initState();
     // Ensure bindings are initialized before getting cores
     // FFIBindings.initializeBindings(_selectedBackend); // Moved to main()
-    _cores = FFIBindings.getCores() * 2;
+    _cores = FFIBindings.getCores();
+    _cpuThreads = PixelEditionPreferences.instance.effectiveCpuThreads;
     _cannyProcessor = CannyProcessor();
     _cannyProcessor!.init();
 
@@ -915,7 +921,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   void showModelLoadDialog() {
     String selectedQuantization = 'NONE';
     String selectedSchedule = 'DEFAULT';
-    int selectedCpuThreads = _cpuThreads;
+    int selectedCpuThreads = PixelEditionPreferences.instance.effectiveCpuThreads;
     bool useFlashAttention = false;
     String? flashAttentionError; // Added state for error message
 
@@ -1445,6 +1451,22 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                   context,
                   MaterialPageRoute(
                       builder: (context) => const OutpaintingPage()),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.tune, size: 30),
+              title: const Text(
+                'Pixel Edition Settings',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const PixelSettingsPage(),
+                  ),
                 );
               },
             ),

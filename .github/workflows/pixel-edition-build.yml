@@ -1,17 +1,9 @@
 name: Pixel Edition Android APK
 
 on:
-  push:
-    branches:
-      - pixel-edition
-    paths:
-      - "**/*.dart"
-      - "android/**"
-      - "scripts/**"
-      - ".github/workflows/pixel-edition-mega-sdk.yml"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - ".github/workflows/pixel-edition-build.yml"
+  # Release APKs are built only when manually dispatched. This lets the
+  # Pixel Edition feature branch collect multiple changes without producing
+  # an APK for every development commit.
   workflow_dispatch:
 
 permissions:

@@ -11,6 +11,7 @@ import 'cloud_backup_client.dart';
 import 'ffi_bindings.dart';
 import 'stable_diffusion_service.dart';
 import 'sd_image.dart';
+import 'pixel_edition_preferences.dart';
 
 SendPort? _globalSendPort;
 List<String> _collectedLogs = []; // Added to collect logs within the isolate
@@ -129,6 +130,7 @@ class Img2ImgProcessor {
   final int? controlImageHeight;
   final double controlStrength;
   final bool isDiffusionModelType; // Added flag for model type
+  final int cpuThreads;
   late Isolate _sdIsolate;
   late SendPort _sdSendPort;
   final Completer _uninitialized = Completer();
@@ -172,7 +174,9 @@ class Img2ImgProcessor {
     this.controlImageHeight, // Add this
     this.controlStrength = 0.9,
     required this.isDiffusionModelType, // Added parameter
-  }) {
+    int? cpuThreads,
+  }) : cpuThreads = cpuThreads ??
+            PixelEditionPreferences.instance.effectiveCpuThreads {
     _initializeIsolate();
   }
 
@@ -242,6 +246,7 @@ class Img2ImgProcessor {
             'vaeTiling': vaeTiling,
             'controlNetPath': controlNetPath,
             'isDiffusionModelType': isDiffusionModelType, // Pass the flag
+            'cpuThreads': cpuThreads,
           });
         } else if (message is Map) {
           if (message['type'] == 'modelLoaded') {
@@ -415,7 +420,7 @@ class Img2ImgProcessor {
                 false, // 12 vae_decode_only (Assuming false)
                 message['vaeTiling'], // 13
                 false, // 14 free_params_immediately
-                FFIBindings.getCores() * 2, // 15 n_threads
+                (message['cpuThreads'] as int?) ?? FFIBindings.getCores(), // 15 n_threads
                 mapModelTypeToIndex(
                     SDType.values[message['modelType']]), // 16 wtype
                 0, // 17 rng_type (STD_DEFAULT_RNG)
