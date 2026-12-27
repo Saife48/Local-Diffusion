@@ -8,6 +8,8 @@ import 'dart:math' as math; // Import dart:math
 import 'package:flutter/material.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
+import 'generated_preview_panel.dart';
+import 'generation_history_page.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -87,6 +89,7 @@ class _InpaintingPageState extends State<InpaintingPage>
   Timer? _errorMessageTimer;
   Img2ImgProcessor? _processor;
   Image? _generatedImage;
+  bool _isGeneratedImageVisible = true;
   bool isModelLoading = false;
   bool isGenerating = false;
   String _message = '';
@@ -504,7 +507,7 @@ class _InpaintingPageState extends State<InpaintingPage>
       setState(() {
         isGenerating = false;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
-        // Update status using the extracted time
+        _isGeneratedImageVisible = true;// Update status using the extracted time
         status = generationTime != null
             ? 'Generation completed in $generationTime'
             : 'Generation complete';
@@ -521,6 +524,7 @@ class _InpaintingPageState extends State<InpaintingPage>
               method.displayName.toLowerCase() == samplingMethod.toLowerCase(),
           orElse: () => SampleMethod.EULER_A,
         ),
+        generationMode: 'Inpainting',
       );
 
       // No need for the redundant status update here
@@ -632,6 +636,7 @@ class _InpaintingPageState extends State<InpaintingPage>
       status = ''; // Clear generation status
       progress = 0; // Reset progress
       _generatedImage = null; // Clear generated image
+      _isGeneratedImageVisible = true;
       _generationLogs = []; // Clear logs
       _showLogsButton = false; // Hide log button
 
@@ -1098,6 +1103,20 @@ class _InpaintingPageState extends State<InpaintingPage>
         backgroundColor: theme.colorScheme.background,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'Generation history',
+            icon: const Icon(Icons.history),
+            onPressed: (isGenerating || isModelLoading)
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const GenerationHistoryPage(),
+                      ),
+                    );
+                  },
+          ),
+
           // Add Unload button only if a model is loaded
           if (_processor != null)
             Padding(
@@ -3814,10 +3833,13 @@ class _InpaintingPageState extends State<InpaintingPage>
             ),
             const SizedBox(height: 8),
             Text(status, style: theme.textTheme.p),
-            if (_generatedImage != null) ...[
-              const SizedBox(height: 20),
-              _generatedImage!,
-            ],
+            if (_generatedImage != null)
+              GeneratedPreviewPanel(
+                image: _generatedImage!,
+                visible: _isGeneratedImageVisible,
+                onVisibilityChanged: (visible) =>
+                    setState(() => _isGeneratedImageVisible = visible),
+              ),
           ],
         ),
       ),
