@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build-android-arm64:
     name: Build Android ARM64 APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 120
 
     steps:
