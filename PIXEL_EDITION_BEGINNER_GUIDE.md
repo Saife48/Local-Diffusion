@@ -73,7 +73,9 @@ After an image is generated, use the small down-arrow control above the preview 
 
 The custom Android application ID is com.saife48.localdiffusion.pixelized, and its launcher label is **Local Diffusion Pixel Edition**, so it can be installed alongside the original app.
 
-The current cloud build uses the Gradle debug signing configuration for its release APK. A cloud runner may generate a different debug signing key on a later run. Until a persistent signing key is configured securely, an update may require uninstalling the previous Pixel Edition APK before installing a newly built one. This does not require uninstalling the original Local Diffusion app.
+Release APKs now use one persistent Pixel Edition signing key. The GitHub Actions release workflow requires the four `PIXEL_EDITION_...` signing secrets described in [PIXEL_EDITION_SIGNING.md](PIXEL_EDITION_SIGNING.md); release builds are blocked if they are missing. The package ID remains `com.saife48.localdiffusion.pixelized`, and every release must increase the build number after the plus sign in `pubspec.yaml`.
+
+**One-time migration:** older APKs were signed with different temporary debug certificates. Android cannot update those with the new permanent key, so back up any files stored only in Pixel Edition's private app storage, uninstall Pixel Edition once, and install the first permanently signed build. Do not uninstall the original Local Diffusion app. After migration, future builds signed with the same key and a higher build number should update normally.
 
 ## Current limitations
 
