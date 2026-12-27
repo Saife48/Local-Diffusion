@@ -23,6 +23,29 @@ The panel is read-only. It does not change CPU clocks, GPU clocks, governors, th
 
 Android may hide some /proc or /sys values. **Unavailable** means the operating system did not expose that reading to the app; it does not mean that hardware is not working.
 
+
+### Enable additional readings with KernelSU
+
+1. Expand **Pixel performance** on the main screen.
+2. Turn on **Use KernelSU root for hidden readings**.
+3. When KernelSU asks, grant superuser access to **Local Diffusion Pixel Edition**.
+4. Return to the app. The panel should show a root status and attempt to read zRAM, swap, CPU frequency, Mali frequency and thermal files that Android normally restricts.
+5. If you denied the request or it timed out, toggle root off and on to retry.
+
+Root access is optional and is used only for fixed, read-only telemetry file reads. It does not tune or modify the kernel. If the panel says root was denied, open KernelSU and check that this app is allowed. Some individual sensors may still be hidden by SELinux or the kernel driver.
+
+### Generate while the app is backgrounded
+
+When you press **Generate**, Pixel Edition starts an Android foreground service and shows an ongoing notification. The service holds a partial CPU wake lock while inference is active, so the app can continue generating when you switch to another app or turn the display off. It releases the wake lock when generation finishes or fails, when the generation screen is disposed, or after its two-hour safety timeout.
+
+- Allow notifications when Android asks, so the ongoing generation notification is visible.
+- Keep the notification present while generation is running.
+- Do not force-stop the app or clear its app data during generation.
+- Background generation is best-effort. Android can still terminate a process in exceptional memory/system conditions, and thermal throttling may slow inference.
+- Root is not required for this feature.
+
+If the new ZIP reports **Data error**, delete the incomplete download and download the versioned artifact again. Extract the ZIP first, then install the APK inside it. The build process checks the APK archive and includes a SHA-256 file; in Termux, run `sha256sum -c [APK filename].sha256` from the extracted folder to verify it.
+
 ### CPU Threads setting
 
 Open **Load Model**. The model-loading dialog now includes **CPU Threads**.
@@ -54,11 +77,12 @@ The current cloud build uses the Gradle debug signing configuration for its rele
 
 ## Current limitations
 
-- The monitor is best-effort and read-only.
-- Mali GPU utilization is not currently measured.
-- A frequency reading does not prove that GPU acceleration is being used by inference.
+- The monitor is best-effort and read-only. KernelSU access can expose more values, but individual files may still be restricted.
+- Mali GPU utilization is not currently measured. A frequency reading does not prove GPU acceleration is being used by inference.
+- Background generation uses a foreground service and partial wake lock, but is not immune to force-stop, process termination, severe memory pressure or system restrictions.
+- Generation may heat the phone and drain battery while the screen is off; the wake lock is active only during generation and has a failsafe timeout.
 - No Tensor G2-specific native engine rebuild or Vulkan optimization has been performed yet. The repository currently contains prebuilt ARM64 native libraries rather than the native engine's C++ source/build tree.
-- The CPU thread selector, monitor, and preview control need on-device validation.
+- Root telemetry and screen-off generation need on-device validation.
 
 ## Inline explanations for settings
 
