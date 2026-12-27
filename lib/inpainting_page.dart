@@ -6,6 +6,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math; // Import dart:math
 
 import 'package:flutter/material.dart';
+import 'setting_help.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1784,11 +1785,14 @@ class _InpaintingPageState extends State<InpaintingPage>
                   image: _maskImageUi!,
                   fit: BoxFit.contain), // Assume not null here
               const SizedBox(height: 8),
-              ShadCheckbox(
+              SettingHelp(
+                  message: "Inverts which pixels are treated as editable. Use it when the mask selection is the opposite of the region you intended to regenerate. Check the mask preview before generating.",
+                  child: ShadCheckbox(
                 value: _invertMask,
                 onChanged: (v) => setState(() => _invertMask = v),
                 label: const Text('Invert Mask'),
               ),
+                ),
             ],
             // --- Advanced Model Options Accordion ---
             ShadAccordion<Map<String, dynamic>>(
@@ -2687,18 +2691,24 @@ class _InpaintingPageState extends State<InpaintingPage>
             ),
             const SizedBox(height: 16), // Spacing after accordion
             const SizedBox(height: 16),
-            ShadInput(
+            SettingHelp(
+                  message: "Describe what should appear in the masked area and how it should fit the surrounding image. Mention lighting, perspective, texture and context that need to match.",
+                  child: ShadInput(
               key: _promptFieldKey,
               placeholder: const Text('Prompt'),
               controller: _promptController,
               onChanged: (String? v) => setState(() => prompt = v ?? ''),
             ),
+                ),
             const SizedBox(height: 16),
-            ShadInput(
+            SettingHelp(
+                  message: "Describe unwanted elements or defects. Negative prompts are model-dependent and may have little effect on some distilled models.",
+                  child: ShadInput(
               placeholder: const Text('Negative Prompt'),
               onChanged: (String? v) =>
                   setState(() => negativePrompt = v ?? ''),
             ),
+                ),
             const SizedBox(height: 16),
 
             // --- New Advanced Sampling Options Accordion (Copied from img2img_page.dart) ---
@@ -3347,7 +3357,9 @@ class _InpaintingPageState extends State<InpaintingPage>
                             ],
                           ),
                           const SizedBox(height: 16),
-                          Row(
+                          SettingHelp(
+                  message: "Controls how strongly the optional ControlNet reference guides structure. Lower values give the prompt more freedom; higher values follow the reference more closely.",
+                  child: Row(
                             children: [
                               const Text('Control Strength'),
                               const SizedBox(width: 8),
@@ -3364,6 +3376,7 @@ class _InpaintingPageState extends State<InpaintingPage>
                               Text(controlStrength.toStringAsFixed(2)),
                             ],
                           ),
+                ),
                         ],
                       ),
                     ),
@@ -3372,7 +3385,9 @@ class _InpaintingPageState extends State<InpaintingPage>
               ),
             ],
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                  message: "The sampler controls how noise is removed at each step. Different samplers trade speed and image character. Use a sampler recommended for the selected model.",
+                  child: Row(
               children: [
                 const Text('Sampling Method'),
                 const SizedBox(width: 8),
@@ -3390,8 +3405,11 @@ class _InpaintingPageState extends State<InpaintingPage>
                 ),
               ],
             ),
+                ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                  message: "CFG controls how strongly the text prompt guides the result. Higher values can strengthen prompt adherence, but too much may make the image harsh or unnatural. Distilled models often need lower values.",
+                  child: Row(
               children: [
                 const Text('CFG'),
                 const SizedBox(width: 8),
@@ -3407,8 +3425,11 @@ class _InpaintingPageState extends State<InpaintingPage>
                 Text(cfg.toStringAsFixed(1)),
               ],
             ),
+                ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                  message: "The number of denoising iterations. More steps take longer and eventually give diminishing returns. LCM, Turbo and Lightning models are designed for fewer steps.",
+                  child: Row(
               children: [
                 const Text('Steps'),
                 const SizedBox(width: 8),
@@ -3424,8 +3445,11 @@ class _InpaintingPageState extends State<InpaintingPage>
                 Text(steps.toString()),
               ],
             ),
+                ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                  message: "Inpainting strength controls how much the masked area is regenerated. Lower values tend to preserve more of the original masked content; higher values allow more complete replacement. The unmasked area should remain protected by the mask.",
+                  child: Row(
               children: [
                 const Text('Strength'),
                 const SizedBox(width: 8),
@@ -3441,8 +3465,11 @@ class _InpaintingPageState extends State<InpaintingPage>
                 Text(strength.toStringAsFixed(2)),
               ],
             ),
+                ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                  message: "Width and Height set the output canvas size. Larger dimensions consume much more RAM and can slow or crash generation on a phone; increase them gradually.",
+                  child: Row(
               children: [
                 const Text('Width'),
                 const SizedBox(width: 8),
@@ -3476,15 +3503,19 @@ class _InpaintingPageState extends State<InpaintingPage>
                 ),
               ],
             ),
+                ),
             const SizedBox(height: 16),
             const Text('Seed (-1 for random)'),
             const SizedBox(height: 8),
-            ShadInput(
+            SettingHelp(
+                  message: "A fixed seed initializes repeatable starting noise. Keep the same seed with the same model and settings to compare changes; use -1 for a new random seed.",
+                  child: ShadInput(
               placeholder: const Text('Seed'),
               keyboardType: TextInputType.number,
               onChanged: (String? v) => setState(() => seed = v ?? "-1"),
               initialValue: seed,
             ),
+                ),
             const SizedBox(height: 16),
             Row(
               // Wrap buttons in a Row
