@@ -1,3 +1,12 @@
+## Android update/signing fix
+
+- Verified the signing certificates of earlier CI APKs: the V1.0.2 and V1.3.0 artifacts were signed with different temporary Android debug certificates.
+- Replaced release debug signing with a permanent Pixel Edition signing configuration.
+- Release builds now require the four `PIXEL_EDITION_...` GitHub Actions secrets; the workflow fails before APK compilation if they are missing.
+- The app ID remains `com.saife48.localdiffusion.pixelized`. The Android build number must keep increasing.
+- A one-time uninstall/reinstall is required when moving from an APK signed with an unavailable old key to the new permanent key. Future builds using the same key support ordinary updates.
+- The permanent keystore is supplied separately and is never committed to the repository.
+
 # Local Diffusion – Pixel Edition
 
 This file records custom changes made on the `pixel-edition` branch. The upstream `main` branch is kept unchanged.
