@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.Bundle
 
 class MainActivity: FlutterActivity() {
-    private val generationChannel = "local_diffusion/generation_service"
+    private val generationChannel = "local_diffusion/generation_service"\n    private val megaBackupChannel = "local_diffusion/mega_backup"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -57,6 +57,57 @@ class MainActivity: FlutterActivity() {
                         }
                     }
 
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, megaBackupChannel)
+            .setMethodCallHandler { call, result ->
+                val appContext = applicationContext
+                when (call.method) {
+                    "getState" -> result.success(MegaCloudBackupManager.getState(appContext))
+                    "login" -> {
+                        val email = call.argument<String>("email").orEmpty()
+                        val password = call.argument<String>("password").orEmpty()
+                        MegaCloudBackupManager.login(appContext, email, password) { success, message ->
+                            result.success(mapOf("success" to success, "message" to message))
+                        }
+                    }
+                    "logout" -> MegaCloudBackupManager.logout(appContext) { success, message ->
+                        result.success(mapOf("success" to success, "message" to message))
+                    }
+                    "setBackupEnabled" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        val saved = MegaCloudBackupManager.setBackupEnabled(appContext, enabled)
+                        result.success(mapOf(
+                            "success" to saved,
+                            "message" to if (saved) null else "Sign in to MEGA before enabling cloud backup."
+                        ))
+                    }
+                    "setWifiOnly" -> {
+                        MegaCloudBackupManager.setWifiOnly(
+                            appContext,
+                            call.argument<Boolean>("enabled") ?: true
+                        )
+                        result.success(true)
+                    }
+                    "setAllowMobileData" -> {
+                        MegaCloudBackupManager.setAllowMobileData(
+                            appContext,
+                            call.argument<Boolean>("enabled") ?: false
+                        )
+                        result.success(true)
+                    }
+                    "enqueueImage" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val name = call.argument<String>("fileName").orEmpty()
+                        val id = call.argument<String>("itemId").orEmpty()
+                        if (bytes == null) {
+                            result.success(mapOf("queued" to false, "reason" to "No image data was supplied."))
+                        } else {
+                            result.success(MegaCloudBackupManager.enqueueImage(appContext, bytes, name, id))
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
