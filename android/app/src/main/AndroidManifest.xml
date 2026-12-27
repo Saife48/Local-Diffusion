@@ -5,7 +5,7 @@
 
 
     <application
-        android:label="Local Diffusion"
+        android:label="Local Diffusion Pixel Edition"
         android:name="${applicationName}"
         android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher">
