@@ -37,7 +37,6 @@ import kotlin.coroutines.resume
  */
 object MegaCloudBackupManager {
     private const val PREFS = "pixel_edition_mega_settings"
-    private const val SESSION_PREFS = "pixel_edition_mega_session"
     private const val SESSION_ALIAS = "pixel_edition_mega_session_v1"
     private const val META_APP_KEY = "com.saife48.localdiffusion.MEGA_APP_KEY"
     private const val USER_AGENT = "LocalDiffusionPixelEdition/CloudBackup"
@@ -50,7 +49,6 @@ object MegaCloudBackupManager {
     @Volatile private var accountEmail: String? = null
     @Volatile private var lastError: String? = null
     private val lock = Any()
-    private val readyWaiters = CopyOnWriteArrayList<(Boolean) -> Unit>()
     private val restoreCallbacks = CopyOnWriteArrayList<(Boolean) -> Unit>()
 
     private fun preferences(context: Context) =
@@ -58,6 +56,10 @@ object MegaCloudBackupManager {
 
     fun initialize(context: Context) {
         if (api != null) return
+        if (Build.VERSION.SDK_INT < 28) {
+            lastError = "MEGA backup requires Android 9 or newer."
+            return
+        }
         synchronized(lock) {
             if (api != null) return
             val appContext = context.applicationContext
@@ -428,13 +430,13 @@ object MegaCloudBackupManager {
             cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, getOrCreateKey())
             val encrypted = cipher.doFinal(session.toByteArray(Charsets.UTF_8))
             val packed = cipher.iv + encrypted
-            preferences(context).edit()
+            MegaCloudBackupManager.preferences(context).edit()
                 .putString(KEY_VALUE, Base64.encodeToString(packed, Base64.NO_WRAP))
                 .apply()
         }
 
         fun read(context: Context): String? {
-            val encoded = preferences(context).getString(KEY_VALUE, null) ?: return null
+            val encoded = MegaCloudBackupManager.preferences(context).getString(KEY_VALUE, null) ?: return null
             return try {
                 val packed = Base64.decode(encoded, Base64.NO_WRAP)
                 if (packed.size <= 12) return null
@@ -454,7 +456,7 @@ object MegaCloudBackupManager {
         }
 
         fun clear(context: Context) {
-            preferences(context).edit().remove(KEY_VALUE).apply()
+            MegaCloudBackupManager.preferences(context).edit().remove(KEY_VALUE).apply()
             try {
                 val store = java.security.KeyStore.getInstance("AndroidKeyStore")
                 store.load(null)
