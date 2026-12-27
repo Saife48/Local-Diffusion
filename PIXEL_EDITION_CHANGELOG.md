@@ -17,6 +17,11 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - A new generation automatically shows its result.
 - Clearing/resetting app state restores preview visibility.
 
+### Contextual setting help
+- Added a reusable information button beside generation and editing settings.
+- Tapping the icon expands a short explanation directly below the relevant control.
+- Added explanations across Text-to-Image, Img2Img, Inpainting, Scribble-to-Image, Outpainting and PhotoMaker for prompts, sampling, CFG, steps, resolution, seeds, strengths, mask, reference and model options.
+
 ### Read-only Pixel performance panel
 - Refreshes approximately every two seconds while the main screen is alive.
 - Reads RAM totals and availability from `/proc/meminfo`.
@@ -37,10 +42,10 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - CPU utilization is observational only. CPU affinity, governors, frequencies, GPU clocks and thermal limits are not changed.
 - The configurable thread-count option passes `n_threads` to the existing native context initializer. Its effect must be benchmarked on-device; more threads are not guaranteed to be faster.
 - This repository contains prebuilt ARM64 native shared libraries under `android/app/src/main/jniLibs/arm64-v8a`. No native C++ engine source/build tree was found in the checked repository paths, so Tensor G2-specific native compiler or Vulkan changes are not included yet.
-- The new monitor and preview control have been committed but still require Flutter/Android compilation and on-device testing.
+- The new monitor, preview control, CPU thread selector and contextual help UI require compilation and on-device testing on the Pixel 7 Pro.
 
 ## Validation status
 
 - Source changes are committed to `pixel-edition`.
 - GitHub Actions workflow added for an ARM64 release APK.
-- No successful APK build is claimed until the workflow completes successfully.
+- An earlier ARM64 baseline APK build succeeded (Actions run 52104755607). The later help-system changes are being validated in a new build and are not considered tested until that run succeeds.
