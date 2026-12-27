@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'setting_help.dart';
 import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:developer' as developer;
@@ -2562,17 +2563,23 @@ class _ScribblePageState extends State<ScribblePage>
             ),
             const SizedBox(height: 16),
             // --- End Moved Accordion ---
-            ShadInput(
+            SettingHelp(
+              message: "Describe the scene you want. The drawing provides rough structure; your text prompt supplies subjects, materials, setting, lighting and style.",
+              child: ShadInput(
               key: _promptFieldKey,
               placeholder: const Text('Prompt'),
               controller: _promptController,
               onChanged: (String? v) => setState(() => prompt = v ?? ''),
             ),
+            ),
             const SizedBox(height: 16),
-            ShadInput(
+            SettingHelp(
+              message: "Describe unwanted elements or defects. Negative prompts are model-dependent and may have little effect on some distilled models.",
+              child: ShadInput(
               placeholder: const Text('Negative Prompt'),
               onChanged: (String? v) =>
                   setState(() => negativePrompt = v ?? ''),
+            ),
             ),
             const SizedBox(height: 16),
             // --- New Advanced Sampling Options Accordion ---
@@ -2792,7 +2799,9 @@ class _ScribblePageState extends State<ScribblePage>
             const SizedBox(height: 16),
             // This accordion was moved above the prompt field
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+              message: "The sampler controls how noise is removed at each step. Different samplers trade speed and image character. Use a sampler recommended for the selected model.",
+              child: Row(
               children: [
                 const Text('Sampling Method'),
                 const SizedBox(width: 8),
@@ -2810,8 +2819,11 @@ class _ScribblePageState extends State<ScribblePage>
                 ),
               ],
             ),
+            ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+              message: "CFG controls how strongly the text prompt guides the result. Higher values can strengthen prompt adherence, but too much may make the image harsh or unnatural.",
+              child: Row(
               children: [
                 const Text('CFG'),
                 const SizedBox(width: 8),
@@ -2827,8 +2839,11 @@ class _ScribblePageState extends State<ScribblePage>
                 Text(cfg.toStringAsFixed(1)),
               ],
             ),
+            ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+              message: "The number of denoising iterations. More steps take longer and eventually give diminishing returns. Distilled models are designed for fewer steps.",
+              child: Row(
               children: [
                 const Text('Steps'),
                 const SizedBox(width: 8),
@@ -2844,8 +2859,11 @@ class _ScribblePageState extends State<ScribblePage>
                 Text(steps.toString()),
               ],
             ),
+            ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+              message: "Controls how strongly the scribble or control structure guides the generated image. Lower values allow more freedom; higher values follow the drawing more closely.",
+              child: Row(
               children: [
                 const Text('Control Strength'),
                 const SizedBox(width: 8),
@@ -2861,8 +2879,11 @@ class _ScribblePageState extends State<ScribblePage>
                 Text(controlStrength.toStringAsFixed(2)),
               ],
             ),
+            ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+              message: "Width and Height set the output canvas size. Larger dimensions consume much more RAM and can slow or crash generation on a phone; increase them gradually.",
+              child: Row(
               children: [
                 const Text('Width'),
                 const SizedBox(width: 8),
@@ -2917,14 +2938,18 @@ class _ScribblePageState extends State<ScribblePage>
                 ),
               ],
             ),
+            ),
             const SizedBox(height: 16),
             const Text('Seed (-1 for random)'),
             const SizedBox(height: 8),
-            ShadInput(
+            SettingHelp(
+              message: "A fixed seed initializes repeatable starting noise. Keep it unchanged to compare prompt or setting changes; use -1 for a new random seed.",
+              child: ShadInput(
               placeholder: const Text('Seed'),
               keyboardType: TextInputType.number,
               onChanged: (String? v) => setState(() => seed = v ?? "-1"),
               initialValue: seed,
+            ),
             ),
             const SizedBox(height: 16),
             Row(
