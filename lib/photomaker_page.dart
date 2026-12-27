@@ -286,6 +286,11 @@ class _PhotomakerPageState extends State<PhotomakerPage>
           orElse: () => SampleMethod.EULER_A,
         ),
         generationMode: 'PhotoMaker',
+        negativePrompt: negativePrompt,
+        cfgScale: cfg,
+        guidance: guidance,
+        steps: steps,
+        clipSkip: clipSkip.toInt(),
       );
 
       // No need for the redundant status update here

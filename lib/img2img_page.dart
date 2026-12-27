@@ -428,6 +428,11 @@ class _Img2ImgPageState extends State<Img2ImgPage>
           orElse: () => SampleMethod.EULER_A,
         ),
         generationMode: 'Image to Image',
+        negativePrompt: negativePrompt,
+        cfgScale: cfg,
+        guidance: guidance,
+        steps: steps,
+        clipSkip: clipSkip.toInt(),
       );
 
       // No need for the redundant status update here

@@ -470,6 +470,11 @@ class _OutpaintingPageState extends State<OutpaintingPage>
           orElse: () => SampleMethod.EULER_A,
         ),
         generationMode: 'Outpainting',
+        negativePrompt: negativePrompt,
+        cfgScale: cfg,
+        guidance: guidance,
+        steps: steps,
+        clipSkip: clipSkip.toInt(),
       );
 
       // No need for the redundant status update here

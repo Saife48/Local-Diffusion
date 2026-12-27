@@ -807,6 +807,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
         savedHeight,
         savedSampler,
         generationMode: 'Text to Image',
+        negativePrompt: (request?['negativePrompt'] as String?) ?? negativePrompt,
+        cfgScale: (request?['cfgScale'] as num?)?.toDouble() ?? cfg,
+        guidance: (request?['guidance'] as num?)?.toDouble() ?? guidance,
+        steps: (request?['sampleSteps'] as int?) ?? steps,
+        clipSkip: (request?['clipSkip'] as int?) ?? clipSkip.toInt(),
       );
 
       if (hasNext) {

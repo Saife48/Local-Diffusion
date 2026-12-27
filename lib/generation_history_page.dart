@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'generation_history_store.dart';
 
@@ -240,6 +241,35 @@ class _HistoryImagePage extends StatelessWidget {
 
   const _HistoryImagePage({required this.item, required this.file});
 
+  Future<void> _copyText(BuildContext context, String text, String label) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label copied')),
+    );
+  }
+
+  String _fullRecipe() {
+    final lines = <String>[
+      'Mode: ${item.mode}',
+      if (item.modelName.isNotEmpty) 'Model: ${item.modelName}',
+      'Resolution: ${item.width}x${item.height}',
+      'Sampler: ${item.sampler}',
+      'Seed: ${item.seed}',
+      if (item.steps != null) 'Steps: ${item.steps}',
+      if (item.cfgScale != null) 'CFG: ${item.cfgScale}',
+      if (item.guidance != null) 'Guidance: ${item.guidance}',
+      if (item.clipSkip != null) 'Clip skip: ${item.clipSkip}',
+      '',
+      'Prompt:',
+      item.prompt,
+      '',
+      'Negative prompt:',
+      item.negativePrompt,
+    ];
+    return lines.join('\\n');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -263,10 +293,47 @@ class _HistoryImagePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${item.width}×${item.height} • ${item.sampler}'),
+                  if (item.modelName.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text('Model: ${item.modelName}'),
+                  ],
                   const SizedBox(height: 4),
                   Text('Seed: ${item.seed}'),
-                  const SizedBox(height: 8),
+                  if (item.steps != null || item.cfgScale != null || item.guidance != null) ...[
+                    const SizedBox(height: 4),
+                    Text([
+                      if (item.steps != null) '${item.steps} steps',
+                      if (item.cfgScale != null) 'CFG ${item.cfgScale}',
+                      if (item.guidance != null) 'Guidance ${item.guidance}',
+                    ].join(' • ')),
+                  ],
+                  const SizedBox(height: 10),
+                  const Text('Prompt'),
+                  const SizedBox(height: 4),
                   SelectableText(item.prompt.isEmpty ? '(No prompt)' : item.prompt),
+                  const SizedBox(height: 8),
+                  if (item.negativePrompt.isNotEmpty) ...[
+                    const Text('Negative prompt'),
+                    const SizedBox(height: 4),
+                    SelectableText(item.negativePrompt),
+                    const SizedBox(height: 8),
+                  ],
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _copyText(context, item.prompt, 'Prompt'),
+                        icon: const Icon(Icons.copy, size: 16),
+                        label: const Text('Copy prompt'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _copyText(context, _fullRecipe(), 'Generation recipe'),
+                        icon: const Icon(Icons.content_copy, size: 16),
+                        label: const Text('Copy full recipe'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

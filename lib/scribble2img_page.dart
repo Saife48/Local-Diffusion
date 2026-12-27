@@ -305,6 +305,11 @@ class _ScribblePageState extends State<ScribblePage>
           orElse: () => SampleMethod.EULER_A,
         ),
         generationMode: 'Scribble to Image',
+        negativePrompt: negativePrompt,
+        cfgScale: cfg,
+        guidance: guidance,
+        steps: steps,
+        clipSkip: clipSkip.toInt(),
       );
 
       // No need for the redundant status update here

@@ -8,6 +8,12 @@ class GenerationHistoryItem {
   final String id;
   final String fileName;
   final String prompt;
+  final String negativePrompt;
+  final String modelName;
+  final int? steps;
+  final double? cfgScale;
+  final double? guidance;
+  final int? clipSkip;
   final String mode;
   final String sampler;
   final String seed;
@@ -19,6 +25,12 @@ class GenerationHistoryItem {
     required this.id,
     required this.fileName,
     required this.prompt,
+    this.negativePrompt = '',
+    this.modelName = '',
+    this.steps,
+    this.cfgScale,
+    this.guidance,
+    this.clipSkip,
     required this.mode,
     required this.sampler,
     required this.seed,
@@ -31,6 +43,12 @@ class GenerationHistoryItem {
         'id': id,
         'fileName': fileName,
         'prompt': prompt,
+        'negativePrompt': negativePrompt,
+        'modelName': modelName,
+        'steps': steps,
+        'cfgScale': cfgScale,
+        'guidance': guidance,
+        'clipSkip': clipSkip,
         'mode': mode,
         'sampler': sampler,
         'seed': seed,
@@ -44,6 +62,12 @@ class GenerationHistoryItem {
       id: (json['id'] ?? '').toString(),
       fileName: (json['fileName'] ?? '').toString(),
       prompt: (json['prompt'] ?? '').toString(),
+      negativePrompt: (json['negativePrompt'] ?? '').toString(),
+      modelName: (json['modelName'] ?? '').toString(),
+      steps: (json['steps'] as num?)?.toInt(),
+      cfgScale: (json['cfgScale'] as num?)?.toDouble(),
+      guidance: (json['guidance'] as num?)?.toDouble(),
+      clipSkip: (json['clipSkip'] as num?)?.toInt(),
       mode: (json['mode'] ?? 'Image generation').toString(),
       sampler: (json['sampler'] ?? '').toString(),
       seed: (json['seed'] ?? '').toString(),
@@ -137,6 +161,12 @@ class GenerationHistoryStore {
   Future<bool> add({
     required List<int> imageBytes,
     required String prompt,
+    String negativePrompt = '',
+    String modelName = '',
+    int? steps,
+    double? cfgScale,
+    double? guidance,
+    int? clipSkip,
     required int width,
     required int height,
     required String sampler,
@@ -161,7 +191,12 @@ class GenerationHistoryStore {
       id: id,
       fileName: fileName,
       prompt: prompt,
-      mode: mode,
+      negativePrompt: negativePrompt,
+      modelName: modelName,
+      steps: steps,
+      cfgScale: cfgScale,
+      guidance: guidance,
+      clipSkip: clipSkip,
       sampler: sampler,
       seed: seed,
       width: width,

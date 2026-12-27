@@ -531,6 +531,11 @@ class _InpaintingPageState extends State<InpaintingPage>
           orElse: () => SampleMethod.EULER_A,
         ),
         generationMode: 'Inpainting',
+        negativePrompt: negativePrompt,
+        cfgScale: cfg,
+        guidance: guidance,
+        steps: steps,
+        clipSkip: clipSkip.toInt(),
       );
 
       // No need for the redundant status update here

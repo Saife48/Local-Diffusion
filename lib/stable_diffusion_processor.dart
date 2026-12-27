@@ -831,6 +831,11 @@ class StableDiffusionProcessor {
   Future<String> saveGeneratedImage(ui.Image image, String prompt, int width,
       int height, SampleMethod sampleMethod, {
       String generationMode = 'Text to Image',
+      String negativePrompt = '',
+      double? cfgScale,
+      double? guidance,
+      int? steps,
+      int? clipSkip,
   }) async {
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     if (bytes == null) return 'Failed to encode image';
@@ -839,6 +844,12 @@ class StableDiffusionProcessor {
       await GenerationHistoryStore.instance.add(
         imageBytes: bytes.buffer.asUint8List(),
         prompt: prompt,
+        negativePrompt: negativePrompt,
+        modelName: modelPath.split('/').last,
+        steps: steps,
+        cfgScale: cfgScale,
+        guidance: guidance,
+        clipSkip: clipSkip,
         width: width,
         height: height,
         sampler: sampleMethod.displayName,
