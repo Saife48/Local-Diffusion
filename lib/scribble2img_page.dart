@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'setting_help.dart';
+import 'generation_keep_alive.dart';
 import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:developer' as developer;
@@ -168,6 +169,7 @@ class _ScribblePageState extends State<ScribblePage>
 
   @override
   void dispose() {
+    unawaited(GenerationKeepAlive.stop());
     _errorMessageTimer?.cancel();
     // _modelErrorTimer?.cancel(); // Removed
     _loadingErrorTimer?.cancel(); // Cancel the general loading error timer
@@ -271,6 +273,7 @@ class _ScribblePageState extends State<ScribblePage>
       final String? generationTime = result['generationTime']; // Extract time
 
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await GenerationKeepAlive.stop();
 
       setState(() {
         isGenerating = false;
@@ -301,6 +304,7 @@ class _ScribblePageState extends State<ScribblePage>
   // --- Copied Error Handling Logic from main.dart ---
   // New method to handle loading errors centrally
   void _handleLoadingError(String errorType, String errorMessage) {
+    unawaited(GenerationKeepAlive.stop());
     _loadingErrorTimer?.cancel(); // Cancel previous timer if any
 
     // Call the central reset function
@@ -3104,6 +3108,7 @@ class _ScribblePageState extends State<ScribblePage>
                     }
                     // --- End Skip Layers Formatting ---
 
+                    await GenerationKeepAlive.start();
                     _processor!.generateImage(
                       prompt: prompt,
                       negativePrompt: negativePrompt,
