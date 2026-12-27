@@ -114,6 +114,9 @@ object MegaCloudBackupManager {
                 signedIn -> "Connected to MEGA."
                 else -> lastError ?: "Not signed in."
             },
+            "activeTransferBytes" to prefs.getLong("active_transfer_bytes", 0L),
+            "activeTransferTotalBytes" to prefs.getLong("active_transfer_total", 0L),
+            "lastUploadAt" to prefs.getLong("last_upload_at", 0L),
             "lastError" to lastError
         )
     }
@@ -382,8 +385,20 @@ object MegaCloudBackupManager {
                     override fun onTransferFinish(api: MegaApiJava, transfer: MegaTransfer, e: MegaError) {
                         if (!deferred.isCompleted) {
                             val success = e.errorCode == MegaError.API_OK
-                            if (!success) lastError = e.errorString ?: "MEGA upload failed."
-                            else lastError = null
+                            if (!success) {
+                                lastError = e.errorString ?: "MEGA upload failed."
+                            } else {
+                                lastError = null
+                            }
+                            preferences(context).edit()
+                                .remove("active_transfer_bytes")
+                                .remove("active_transfer_total")
+                                .apply()
+                            if (success) {
+                                preferences(context).edit()
+                                    .putLong("last_upload_at", System.currentTimeMillis())
+                                    .apply()
+                            }
                             deferred.complete(success)
                         }
                     }
