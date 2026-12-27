@@ -196,7 +196,7 @@ class _CloudBackupPageState extends State<CloudBackupPage> {
                                 label: Text('Connected'),
                               )
                             else if (_restoring)
-                              const Chip(label: Text('Restoring session')),
+                              const Chip(label: Text('Restoring session'))
                             else
                               const Chip(label: Text('Not connected')),
                           ],
