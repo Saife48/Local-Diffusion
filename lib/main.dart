@@ -21,6 +21,7 @@ import 'scribble2img_page.dart';
 import 'outpainting_page.dart';
 import 'image_processing_utils.dart'; // Import the new utility
 import 'pixel_performance_monitor.dart';
+import 'setting_help.dart';
 
 void main() {
   // Ensure Flutter bindings are initialized
@@ -2640,122 +2641,124 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                         const SizedBox(height: 16),
 
                         // Clip Skip Slider
-                        Row(
-                          children: [
-                            const Text('Clip Skip'),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ShadSlider(
+                        SettingHelp(
+                          message: 'Clip Skip changes how many final text-encoder layers are skipped. It can affect prompt interpretation on some SD 1.x models. Keep the default unless your model recommends another value.',
+                          child: Row(
+                            children: [
+                              const Text('Clip Skip'),
+                              const SizedBox(width: 8),
+                              Expanded(child: ShadSlider(
                                 initialValue: clipSkip,
                                 min: 0,
                                 max: 2,
                                 divisions: 2,
                                 onChanged: (v) => setState(() => clipSkip = v),
-                              ),
-                            ),
-                            Text(clipSkip.toInt().toString()),
-                          ],
+                              )),
+                              Text(clipSkip.toInt().toString()),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
 
                         // Eta Slider
-                        Row(
-                          children: [
-                            const Text('Eta'),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ShadSlider(
+                        SettingHelp(
+                          message: 'Eta controls additional stochasticity for samplers that use it. Some sampling methods ignore this value. Leave it at 0 unless you know your sampler uses Eta.',
+                          child: Row(
+                            children: [
+                              const Text('Eta'),
+                              const SizedBox(width: 8),
+                              Expanded(child: ShadSlider(
                                 initialValue: eta,
                                 min: 0.0,
                                 max: 1.0,
-                                divisions: 20, // 1.0 / 0.05 = 20
+                                divisions: 20,
                                 onChanged: (v) => setState(() => eta = v),
-                              ),
-                            ),
-                            Text(eta.toStringAsFixed(2)),
-                          ],
+                              )),
+                              Text(eta.toStringAsFixed(2)),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
 
                         // Guidance Slider
-                        Row(
-                          children: [
-                            const Text('Guidance'),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ShadSlider(
+                        SettingHelp(
+                          message: 'Guidance (CFG) controls how strongly the prompt conditions generation. Higher values push harder toward the prompt, but can also cause harsh colours or unnatural results. The useful range depends on the model and sampler.',
+                          child: Row(
+                            children: [
+                              const Text('Guidance'),
+                              const SizedBox(width: 8),
+                              Expanded(child: ShadSlider(
                                 initialValue: guidance,
                                 min: 0.0,
                                 max: 40.0,
-                                divisions: 800, // 40.0 / 0.05 = 800
+                                divisions: 800,
                                 onChanged: (v) => setState(() => guidance = v),
-                              ),
-                            ),
-                            Text(guidance.toStringAsFixed(2)),
-                          ],
+                              )),
+                              Text(guidance.toStringAsFixed(2)),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
 
                         // SLG Scale Slider
-                        Row(
-                          children: [
-                            const Text('SLG Scale'),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ShadSlider(
+                        SettingHelp(
+                          message: 'Skip Layer Guidance adjusts selected transformer layers during sampling. It is architecture-dependent; many SD 1.5 and SDXL checkpoints do not need it. Keep 0 unless your model guidance recommends SLG.',
+                          child: Row(
+                            children: [
+                              const Text('SLG Scale'),
+                              const SizedBox(width: 8),
+                              Expanded(child: ShadSlider(
                                 initialValue: slgScale,
                                 min: 0.0,
                                 max: 7.0,
-                                divisions: 140, // 7.0 / 0.05 = 140
+                                divisions: 140,
                                 onChanged: (v) => setState(() => slgScale = v),
-                              ),
-                            ),
-                            Text(slgScale.toStringAsFixed(2)),
-                          ],
+                              )),
+                              Text(slgScale.toStringAsFixed(2)),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
 
                         // Skip Layers Text Field
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ShadInput(
-                              controller: _skipLayersController,
-                              placeholder:
-                                  const Text('Skip Layers (e.g., 7,8,9)'),
-                              keyboardType: TextInputType.text,
-                              // Removed errorText, handled below
-                              onChanged: (String? v) {
-                                final text = v ?? '';
-                                // Basic validation: allow empty, or numbers separated by commas
-                                final regex = RegExp(r'^(?:\d+(?:,\s*\d+)*)?$');
-                                if (text.isEmpty || regex.hasMatch(text)) {
-                                  setState(() {
-                                    skipLayersText = text;
-                                    _skipLayersErrorText = null; // Clear error
-                                  });
-                                } else {
-                                  setState(() {
-                                    // Keep skipLayersText as is, but show error
-                                    _skipLayersErrorText =
-                                        'Invalid format (use numbers separated by commas)';
-                                  });
-                                }
-                              },
-                            ),
-                            if (_skipLayersErrorText != null)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.only(top: 4.0, left: 2.0),
-                                child: Text(
-                                  _skipLayersErrorText!,
-                                  style: theme.textTheme.p.copyWith(
-                                    color: Colors.red,
-                                    fontSize: 12,
+                        SettingHelp(
+                          message: 'Optional comma-separated layer indexes used by Skip Layer Guidance. This only has an effect when the architecture supports SLG and SLG Scale is enabled. Leave empty for normal sampling.',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ShadInput(
+                                controller: _skipLayersController,
+                                placeholder: const Text('Skip Layers (e.g., 7,8,9)'),
+                                keyboardType: TextInputType.text,
+                                onChanged: (String? v) {
+                                  final text = v ?? '';
+                                  final regex = RegExp(r'^(?:\d+(?:,\s*\d+)*)?$');
+                                  if (text.isEmpty || regex.hasMatch(text)) {
+                                    setState(() {
+                                      skipLayersText = text;
+                                      _skipLayersErrorText = null;
+                                    });
+                                  } else {
+                                    setState(() {
+                                      _skipLayersErrorText =
+                                          'Invalid format (use numbers separated by commas)';
+                                    });
+                                  }
+                                },
+                              ),
+                              if (_skipLayersErrorText != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4.0, left: 2.0),
+                                  child: Text(
+                                    _skipLayersErrorText!,
+                                    style: theme.textTheme.p.copyWith(
+                                      color: Colors.red,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
 
@@ -3299,38 +3302,40 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ],
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                const Text('CFG'),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ShadSlider(
+            SettingHelp(
+              message: 'CFG scale controls prompt adherence. Higher CFG generally pushes harder toward the text prompt, but too much can reduce naturalness or create artifacts. LCM, Turbo and Lightning models often need much lower CFG than ordinary checkpoints.',
+              child: Row(
+                children: [
+                  const Text('CFG'),
+                  const SizedBox(width: 8),
+                  Expanded(child: ShadSlider(
                     initialValue: cfg,
                     min: 1,
                     max: 20,
                     divisions: 38,
                     onChanged: (v) => setState(() => cfg = v),
-                  ),
-                ),
-                Text(cfg.toStringAsFixed(1)),
-              ],
+                  )),
+                  Text(cfg.toStringAsFixed(1)),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                const Text('Steps'),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ShadSlider(
+            SettingHelp(
+              message: 'The number of denoising iterations. More steps can improve convergence or detail up to a point, but take longer. LCM, Turbo and Lightning models are designed for fewer steps than ordinary checkpoints.',
+              child: Row(
+                children: [
+                  const Text('Steps'),
+                  const SizedBox(width: 8),
+                  Expanded(child: ShadSlider(
                     initialValue: steps.toDouble(),
                     min: 1,
                     max: 50,
                     divisions: 49,
                     onChanged: (v) => setState(() => steps = v.toInt()),
-                  ),
-                ),
-                Text(steps.toString()),
-              ],
+                  )),
+                  Text(steps.toString()),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             Row(
