@@ -24,6 +24,8 @@ import 'pixel_performance_monitor.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
 import 'generation_preset_store.dart';
+import 'generated_preview_panel.dart';
+import 'generation_history_page.dart';
 
 void main() {
   // Ensure Flutter bindings are initialized
@@ -762,7 +764,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       setState(() {
         isGenerating = false;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
-        _isGeneratedImageVisible = true;
+        _isGeneratedImageVisible = true; _isGeneratedImageVisible = true;
         // Update status using the extracted time
         status = generationTime != null
             ? 'Generation completed in $generationTime'
@@ -781,6 +783,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               method.displayName.toLowerCase() == samplingMethod.toLowerCase(),
           orElse: () => SampleMethod.EULER_A,
         ),
+        generationMode: 'Text to Image',
       );
 
       // No need for the redundant status update here
@@ -1228,6 +1231,20 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
         backgroundColor: theme.colorScheme.background,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'Generation history',
+            icon: const Icon(Icons.history),
+            onPressed: (isGenerating || isModelLoading)
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const GenerationHistoryPage(),
+                      ),
+                    );
+                  },
+          ),
+
           // Add Unload button only if a model is loaded
           if (_processor != null)
             Padding(
@@ -3799,31 +3816,13 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
             ),
             const SizedBox(height: 8),
             Text(status, style: theme.textTheme.p),
-            if (_generatedImage != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  tooltip: _isGeneratedImageVisible
-                      ? 'Hide generated image'
-                      : 'Show generated image',
-                  icon: Icon(
-                    _isGeneratedImageVisible
-                        ? Icons.keyboard_arrow_down
-                        : Icons.keyboard_arrow_up,
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _isGeneratedImageVisible = !_isGeneratedImageVisible;
-                    });
-                  },
-                ),
+            if (_generatedImage != null)
+              GeneratedPreviewPanel(
+                image: _generatedImage!,
+                visible: _isGeneratedImageVisible,
+                onVisibilityChanged: (visible) =>
+                    setState(() => _isGeneratedImageVisible = visible),
               ),
-              if (_isGeneratedImageVisible) ...[
-                const SizedBox(height: 8),
-                _generatedImage!,
-              ],
-            ],
           ],
         ),
       ),
