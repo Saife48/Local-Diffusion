@@ -65,4 +65,4 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 
 - Source changes are committed to `pixel-edition`.
 - GitHub Actions workflow added for an ARM64 release APK.
-- Latest ARM64 APK build succeeded: GitHub Actions run 52108288381; artifact ID 17975298259. This confirms Flutter/Android compilation and artifact upload, not runtime correctness or performance.
+- Current target version: 1.0.3+4. A fresh ARM64 build is running with the root-telemetry, foreground-service, wake-lock, versioned-artifact and checksum changes; do not treat those additions as validated until the run passes and on-device testing is complete.
