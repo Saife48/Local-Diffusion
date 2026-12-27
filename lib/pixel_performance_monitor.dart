@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 class PixelPerformanceMonitor extends StatefulWidget {
   final bool isGenerating;
   final double? stepsPerSecond;
+  final int cpuThreads;
   const PixelPerformanceMonitor({
     super.key,
     this.isGenerating = false,
     this.stepsPerSecond,
+    this.cpuThreads = 0,
   });
 
   @override
@@ -355,10 +357,16 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
                   )),
             const Divider(height: 20),
             Row(children: [
+              _metric('Native threads', widget.cpuThreads == 0
+                  ? 'Auto'
+                  : widget.cpuThreads.toString()),
               _metric('Generation', widget.isGenerating ? 'Running' : 'Idle'),
-              _metric('Speed', widget.stepsPerSecond == null
+            ]),
+            Row(children: [
+              _metric('Average speed', widget.stepsPerSecond == null
                   ? '—'
                   : '\${widget.stepsPerSecond!.toStringAsFixed(2)} steps/s'),
+              const Spacer(),
             ]),
             Align(
               alignment: Alignment.centerLeft,
