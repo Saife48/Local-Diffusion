@@ -48,6 +48,7 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 ### V1.3.0 — visible previews and generation history
 - Replaced the tiny unlabeled preview chevron with a high-contrast, text-labelled **Hide image preview / Show image preview** control.
 - Added the same preview control to Text-to-Image, Img2Img, Inpainting, Outpainting, Scribble-to-Image and PhotoMaker. Hiding a preview does not delete its result or interfere with gallery saving.
+- Extended local generation history with model filename, negative prompt, steps, CFG, guidance and clip-skip metadata. History detail view can copy the positive prompt, negative prompt or complete generation recipe; older entries remain compatible.
 - Added a Generation History screen accessible from each generation screen.
 - History keeps a maximum of 30 PNG copies and their prompt, mode, sampler, seed, resolution and timestamp in app-private storage. Users can turn local history off, delete individual entries or clear the complete history.
 - Local history is separate from the existing gallery save. It does not upload images or require a cloud account. History storage can be disabled without changing the original gallery-save behavior.

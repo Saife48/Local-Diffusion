@@ -287,9 +287,13 @@ class _HistoryImagePage extends StatelessWidget {
           ),
           SafeArea(
             top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.42,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${item.width}×${item.height} • ${item.sampler}'),
@@ -327,6 +331,16 @@ class _HistoryImagePage extends StatelessWidget {
                         icon: const Icon(Icons.copy, size: 16),
                         label: const Text('Copy prompt'),
                       ),
+                      if (item.negativePrompt.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () => _copyText(
+                            context,
+                            item.negativePrompt,
+                            'Negative prompt',
+                          ),
+                          icon: const Icon(Icons.block_outlined, size: 16),
+                          label: const Text('Copy negative'),
+                        ),
                       TextButton.icon(
                         onPressed: () => _copyText(context, _fullRecipe(), 'Generation recipe'),
                         icon: const Icon(Icons.content_copy, size: 16),
@@ -334,7 +348,9 @@ class _HistoryImagePage extends StatelessWidget {
                       ),
                     ],
                   ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

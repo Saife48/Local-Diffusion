@@ -39,3 +39,7 @@ Text-to-Image now has an optional 1–4 variant queue. It sends one normal singl
 ## Per-model CPU worker overrides
 
 Pixel Edition can save a worker-count override keyed by the exact model filename (case-insensitive). Text-to-Image, Img2Img-family processors and the upscaler resolve the override when a model is loaded. Models without an override use the global Cool & Quiet, Balanced or Max throughput profile. An override only changes the native inference worker count; it does not bind workers to Tensor G2 CPU clusters or alter system-level scheduling. The best value for each model remains unmeasured until the user chooses to test it on-device.
+
+## Generation history and reproducibility
+
+Local generation history now retains the model filename, positive and negative prompts, sampler, seed, resolution, steps, CFG, guidance and clip skip when available. Users can copy the main prompt, negative prompt, or a complete text recipe from the history detail screen. Existing records without these optional fields continue to load with empty or unavailable values.
