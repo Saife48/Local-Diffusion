@@ -1,6 +1,6 @@
-## Unreleased Pixel Edition development — not yet packaged
+## V1.4.0 — development version, not yet packaged
 
-These changes are committed to the `pixel-edition` branch after the V1.3.0 APK was produced. They are source changes only; they have not been compiled into an APK or device-tested yet.
+The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The V1.3.0 APK remains the previous installable release; V1.4.0 is only a source version until the planned bulk build is run. These changes have not been compiled into an APK or device-tested yet.
 
 ### Appearance and device controls
 - Added Dark, Light and Follow System theme modes.
