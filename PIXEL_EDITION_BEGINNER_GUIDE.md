@@ -59,3 +59,9 @@ The current cloud build uses the Gradle debug signing configuration for its rele
 - A frequency reading does not prove that GPU acceleration is being used by inference.
 - No Tensor G2-specific native engine rebuild or Vulkan optimization has been performed yet. The repository currently contains prebuilt ARM64 native libraries rather than the native engine's C++ source/build tree.
 - The CPU thread selector, monitor, and preview control need on-device validation.
+
+## Inline explanations for settings
+
+Most settings now have a small information icon beside them. Tap the icon to expand a short explanation underneath the setting. Tap it again to collapse the explanation. The help text is educational only; it does not change the setting value.
+
+The help buttons are being added across Text-to-Image, Img2Img, Inpainting, Scribble-to-Image, Outpainting and PhotoMaker. Their descriptions are specific to each mode, especially for Img2Img denoising strength and inpainting mask strength.
