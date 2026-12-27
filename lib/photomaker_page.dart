@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'setting_help.dart';
 import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:developer' as developer;
@@ -1853,18 +1854,24 @@ class _PhotomakerPageState extends State<PhotomakerPage>
             ),
             const SizedBox(height: 16),
             // --- End Moved Accordion ---
-            ShadInput(
+            SettingHelp(
+                message: "Describe the scene, clothing, pose, lighting and style you want. PhotoMaker also uses the loaded reference photos to guide the subject's identity.",
+                child: ShadInput(
               key: _promptFieldKey,
               placeholder: const Text('Prompt'),
               controller: _promptController,
               onChanged: (String? v) => setState(() => prompt = v ?? ''),
             ),
+              ),
             const SizedBox(height: 16),
-            ShadInput(
+            SettingHelp(
+                message: "Describe unwanted elements or defects. Negative prompts are model-dependent and may have little effect on some distilled models.",
+                child: ShadInput(
               placeholder: const Text('Negative Prompt'),
               onChanged: (String? v) =>
                   setState(() => negativePrompt = v ?? ''),
             ),
+              ),
             const SizedBox(height: 16),
             // --- New Advanced Sampling Options Accordion ---
             ShadAccordion<Map<String, dynamic>>(
@@ -2083,7 +2090,9 @@ class _PhotomakerPageState extends State<PhotomakerPage>
             const SizedBox(height: 16),
             // This accordion was moved above the prompt field
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "The sampler controls how noise is removed at each step. Different samplers trade speed and image character. Use a sampler recommended for the selected model.",
+                child: Row(
               children: [
                 const Text('Sampling Method'),
                 const SizedBox(width: 8),
@@ -2101,6 +2110,7 @@ class _PhotomakerPageState extends State<PhotomakerPage>
                 ),
               ],
             ),
+              ),
             const SizedBox(height: 16), // Added spacing
             Row(
               // Added Row for Normalize Input
@@ -2127,7 +2137,9 @@ class _PhotomakerPageState extends State<PhotomakerPage>
               ],
             ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "CFG controls how strongly the text prompt guides the result. Higher values can strengthen prompt adherence, but too much may make the image harsh or unnatural.",
+                child: Row(
               children: [
                 const Text('CFG'),
                 const SizedBox(width: 8),
@@ -2143,8 +2155,11 @@ class _PhotomakerPageState extends State<PhotomakerPage>
                 Text(cfg.toStringAsFixed(1)),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "The number of denoising iterations. More steps take longer and eventually give diminishing returns. Distilled models are designed for fewer steps.",
+                child: Row(
               children: [
                 const Text('Steps'),
                 const SizedBox(width: 8),
@@ -2160,8 +2175,11 @@ class _PhotomakerPageState extends State<PhotomakerPage>
                 Text(steps.toString()),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "Controls how strongly the reference photos influence identity and appearance in the generated image. Higher values emphasize the reference identity; lower values allow more freedom from the text prompt.",
+                child: Row(
               children: [
                 const Text('Style Strength'),
                 const SizedBox(width: 8),
@@ -2177,8 +2195,11 @@ class _PhotomakerPageState extends State<PhotomakerPage>
                 Text(styleStrength.toStringAsFixed(0)),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "Width and Height set the output canvas size. Larger dimensions consume much more RAM and can slow or crash generation on a phone; increase them gradually.",
+                child: Row(
               children: [
                 const Text('Width'),
                 const SizedBox(width: 8),
@@ -2217,15 +2238,19 @@ class _PhotomakerPageState extends State<PhotomakerPage>
                 ),
               ],
             ),
+              ),
             const SizedBox(height: 16),
             const Text('Seed (-1 for random)'),
             const SizedBox(height: 8),
-            ShadInput(
+            SettingHelp(
+                message: "A fixed seed initializes repeatable starting noise. Keep it unchanged to compare prompt or setting changes; use -1 for a new random seed.",
+                child: ShadInput(
               placeholder: const Text('Seed'),
               keyboardType: TextInputType.number,
               onChanged: (String? v) => setState(() => seed = v ?? "-1"),
               initialValue: seed,
             ),
+              ),
             const SizedBox(height: 16),
             Row(
               // Wrap buttons in a Row
