@@ -11,6 +11,14 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 
 ## Implemented
 
+### V1.3.0 — visible previews and generation history
+- Replaced the tiny unlabeled preview chevron with a high-contrast, text-labelled **Hide image preview / Show image preview** control.
+- Added the same preview control to Text-to-Image, Img2Img, Inpainting, Outpainting, Scribble-to-Image and PhotoMaker. Hiding a preview does not delete its result or interfere with gallery saving.
+- Added a Generation History screen accessible from each generation screen.
+- History keeps a maximum of 30 PNG copies and their prompt, mode, sampler, seed, resolution and timestamp in app-private storage. Users can turn local history off, delete individual entries or clear the complete history.
+- Local history is separate from the existing gallery save. It does not upload images or require a cloud account. History storage can be disabled without changing the original gallery-save behavior.
+- Added a thermal caution when the highest visible kernel thermal-zone reading is elevated. This is advisory only: sensor types vary and the app does not throttle, pause or modify device settings automatically.
+
 ### Background generation while using other apps or locking the screen
 - Added an Android foreground service for user-started generation in Text-to-Image, Img2Img, Inpainting, Outpainting, Scribble-to-Image and PhotoMaker.
 - Shows an ongoing “Local Diffusion is generating” notification.
@@ -20,8 +28,8 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - This keeps the Flutter process and inference isolate eligible to continue while the app is backgrounded or the display is off. Android can still stop an app under exceptional memory/system conditions; force-stop, app-data clearing, process termination, or a service-start rejection interrupts the work.
 
 ### Generated preview visibility
-- Added a hide/show control for the generated-image preview.
-- Hiding the preview does not clear the retained image widget or cancel image saving.
+- Added a clearly labelled hide/show control for the generated-image preview across all six generation modes.
+- Hiding the preview does not clear the retained image or cancel image saving.
 - A new generation automatically shows its result.
 - Clearing/resetting app state restores preview visibility.
 
@@ -55,6 +63,7 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 
 - Android may restrict individual procfs and sysfs files. Use the explicit KernelSU switch for the additional fixed read-only telemetry attempt; the root manager must grant access to this app.
 - GPU utilization is not yet exposed. A Mali frequency reading is not the same as GPU utilization.
+- Cloud backup is not included in V1.3.0. MEGA is the current integration candidate, but sign-in, client-side encryption, secure session persistence, upload queue and Wi-Fi/data controls must be implemented and tested before any cloud upload is enabled.
 - Temperature labels are kernel thermal-zone names and may not map cleanly to CPU/GPU package temperatures.
 - CPU utilization is observational only. CPU affinity, governors, frequencies, GPU clocks and thermal limits are not changed.
 - The configurable thread-count option passes `n_threads` to the existing native context initializer. Its effect must be benchmarked on-device; more threads are not guaranteed to be faster.
@@ -63,6 +72,7 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 
 ## Validation status
 
-- Source changes are committed to `pixel-edition`.
-- GitHub Actions workflow added for an ARM64 release APK.
-- Current target version: 1.0.3+4. A fresh ARM64 build is running with the root-telemetry, foreground-service, wake-lock, versioned-artifact and checksum changes; do not treat those additions as validated until the run passes and on-device testing is complete.
+- Current release target: **V1.3.0**. Android's internal monotonically increasing build number is stored separately in `pubspec.yaml`; it is intentionally omitted from the user-facing version name and APK filename.
+- Release source changes are committed to `pixel-edition`; `main` remains untouched.
+- The preceding V1.0.3+4 ARM64 build and APK ZIP integrity check passed. That older artifact does not include the V1.3.0 additions.
+- V1.3.0 still requires a fresh Actions build and Pixel 7 Pro runtime testing. Do not treat cloud backup, performance gains, Tensor G2 tuning or GPU acceleration as implemented/validated.
