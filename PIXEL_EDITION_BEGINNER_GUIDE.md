@@ -65,3 +65,14 @@ The current cloud build uses the Gradle debug signing configuration for its rele
 Most settings now have a small information icon beside them. Tap the icon to expand a short explanation underneath the setting. Tap it again to collapse the explanation. The help text is educational only; it does not change the setting value.
 
 The help buttons are being added across Text-to-Image, Img2Img, Inpainting, Scribble-to-Image, Outpainting and PhotoMaker. Their descriptions are specific to each mode, especially for Img2Img denoising strength and inpainting mask strength.
+
+## Saved Text-to-Image presets
+
+Open the **Saved Generation Presets** accordion below the generation settings.
+
+- **Save current settings** asks for a name and stores the current sampler, CFG, steps, width, height, seed, ETA, guidance, SLG options, Clip Skip and ControlNet strength.
+- **Load a preset** shows the presets you have saved. Choose one to restore those settings.
+- Saving another preset with the same name replaces the earlier one.
+- The prompt and negative prompt are not saved.
+- The preset remembers the model filename used when it was saved, but loading a preset does not load or change a model.
+- Presets live in the app's private storage, so no new storage permission is required. They are separate from gallery images and may be lost if Pixel Edition is uninstalled or its app data is cleared.
