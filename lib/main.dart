@@ -236,6 +236,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   Timer? _errorMessageTimer;
   StableDiffusionProcessor? _processor;
   Image? _generatedImage;
+  bool _isGeneratedImageVisible = true;
   bool isModelLoading = false;
   bool isGenerating = false;
   // Status messages
@@ -565,6 +566,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       setState(() {
         isGenerating = false;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
+        _isGeneratedImageVisible = true;
         // Update status using the extracted time
         status = generationTime != null
             ? 'Generation completed in $generationTime'
@@ -673,6 +675,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       status = ''; // Clear generation status
       progress = 0; // Reset progress
       _generatedImage = null; // Clear generated image
+      _isGeneratedImageVisible = true; // Reset preview visibility
       _generationLogs = []; // Clear logs
       _showLogsButton = false; // Hide log button
 
@@ -3494,8 +3497,29 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
             const SizedBox(height: 8),
             Text(status, style: theme.textTheme.p),
             if (_generatedImage != null) ...[
-              const SizedBox(height: 20),
-              _generatedImage!,
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: _isGeneratedImageVisible
+                      ? 'Hide generated image'
+                      : 'Show generated image',
+                  icon: Icon(
+                    _isGeneratedImageVisible
+                        ? Icons.keyboard_arrow_down
+                        : Icons.keyboard_arrow_up,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _isGeneratedImageVisible = !_isGeneratedImageVisible;
+                    });
+                  },
+                ),
+              ),
+              if (_isGeneratedImageVisible) ...[
+                const SizedBox(height: 8),
+                _generatedImage!,
+              ],
             ],
           ],
         ),
