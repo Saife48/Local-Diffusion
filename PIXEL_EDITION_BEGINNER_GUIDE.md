@@ -76,3 +76,5 @@ Open the **Saved Generation Presets** accordion below the generation settings.
 - The prompt and negative prompt are not saved.
 - The preset remembers the model filename used when it was saved, but loading a preset does not load or change a model.
 - Presets live in the app's private storage, so no new storage permission is required. They are separate from gallery images and may be lost if Pixel Edition is uninstalled or its app data is cleared.
+
+The editing modes also include explanations for the advanced sampling controls: Clip Skip, Eta, Guidance, SLG Scale, Skip Layers, and the SLG start/end range.
