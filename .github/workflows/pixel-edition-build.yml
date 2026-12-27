@@ -61,8 +61,8 @@ jobs:
           set -euo pipefail
           VERSION_LINE="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
           APP_VERSION="${VERSION_LINE%%+*}"
-          BUILD_NUMBER="${VERSION_LINE##*+}"
-          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-v${APP_VERSION}+${BUILD_NUMBER}-arm64"
+          APP_VERSION_LABEL="V${APP_VERSION}"
+          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-${APP_VERSION_LABEL}-arm64"
 
           mkdir -p dist
           APK_PATH="dist/${ARTIFACT_STEM}.apk"
