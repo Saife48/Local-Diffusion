@@ -27,6 +27,7 @@ This file records custom changes made on the \`pixel-edition\` branch. The upstr
 - Attempts to read Mali GPU frequency from devfreq.
 - Attempts to read accessible thermal zones.
 - Displays average generation steps per second based on the UI generation stopwatch.
+- Added an optional CPU thread-count selector in the model-load dialog. “Auto (original default)” preserves the previous `getCores() * 2` behavior; manual values pass a chosen thread count to the native context. Android still schedules those threads; this is not CPU affinity.
 
 ## Known limitations / not yet implemented
 
@@ -34,7 +35,7 @@ This file records custom changes made on the \`pixel-edition\` branch. The upstr
 - GPU utilization is not yet exposed. A Mali frequency reading is not the same as GPU utilization.
 - Temperature labels are kernel thermal-zone names and may not map cleanly to CPU/GPU package temperatures.
 - CPU utilization is observational only. CPU affinity, governors, frequencies, GPU clocks and thermal limits are not changed.
-- The existing native thread count is still selected by the original inference code. A configurable thread-count control is a separate task and must be validated against the native library.
+- The configurable thread-count option passes `n_threads` to the existing native context initializer. Its effect must be benchmarked on-device; more threads are not guaranteed to be faster.
 - This repository contains prebuilt ARM64 native shared libraries under \`android/app/src/main/jniLibs/arm64-v8a\`. No native C++ engine source/build tree was found in the checked repository paths, so Tensor G2-specific native compiler or Vulkan changes are not included yet.
 - The new monitor and preview control have been committed but still require Flutter/Android compilation and on-device testing.
 
