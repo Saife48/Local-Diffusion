@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: android/app/src/main/mega-sdk
-          key: mega-sdk-v10.23.0-arm64-ndk27.1.12297006-v1
+          key: mega-sdk-v10.23.0-arm64-ndk27.1.12297006-v2
 
       - name: Set up Java for MEGA SDK
         if: steps.mega-cache.outputs.cache-hit != 'true'
