@@ -49,7 +49,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: android/app/src/main/mega-sdk
-          key: mega-sdk-v10.23.0-arm64-ndk27.1.12297006-v1
+          key: mega-sdk-v10.23.0-arm64-ndk27.1.12297006-v2
 
       - name: Build MEGA SDK from official source
         if: steps.mega-cache.outputs.cache-hit != 'true'
@@ -67,6 +67,7 @@ jobs:
           test -s android/app/src/main/mega-sdk/jniLibs/arm64-v8a/libmega.so
           test -s android/app/src/main/mega-sdk/java/nz/mega/sdk/MegaApiJava.java
           test -s android/app/src/main/mega-sdk/java/nz/mega/sdk/MegaApiAndroid.java
+          test ! -e android/app/src/main/mega-sdk/java/nz/mega/sdk/MegaApiSwing.java
           file android/app/src/main/mega-sdk/jniLibs/arm64-v8a/libmega.so
           sha256sum android/app/src/main/mega-sdk/jniLibs/arm64-v8a/libmega.so
 
