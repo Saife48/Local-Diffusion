@@ -2583,17 +2583,23 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ],
             ),
             const SizedBox(height: 16),
-            ShadInput(
-              key: _promptFieldKey,
-              placeholder: const Text('Prompt'),
-              controller: _promptController,
-              onChanged: (String? v) => setState(() => prompt = v ?? ''),
+            SettingHelp(
+              message: 'Describe what you want the model to create. Put the main subject, appearance, action, environment, lighting and camera/style details here. Clear, specific phrases usually work better than contradictory instructions.',
+              child: ShadInput(
+                key: _promptFieldKey,
+                placeholder: const Text('Prompt'),
+                controller: _promptController,
+                onChanged: (String? v) => setState(() => prompt = v ?? ''),
+              ),
             ),
             const SizedBox(height: 16),
-            ShadInput(
-              placeholder: const Text('Negative Prompt'),
-              onChanged: (String? v) =>
-                  setState(() => negativePrompt = v ?? ''),
+            SettingHelp(
+              message: 'Describe things you want the model to avoid, such as unwanted objects, visual defects or styles. Negative prompts are model-dependent and may have little effect on some distilled checkpoints.',
+              child: ShadInput(
+                placeholder: const Text('Negative Prompt'),
+                onChanged: (String? v) =>
+                    setState(() => negativePrompt = v ?? ''),
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -3247,25 +3253,28 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ),
             ],
             const SizedBox(height: 16), // Added spacing
-            Row(
-              children: [
-                const Text('Sampling Method'),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ShadSelect<String>(
-                    placeholder: const Text('euler_a'),
-                    options: samplingMethods
-                        .map((method) => ShadOption(
-                              value: method,
-                              child: Text(method),
-                            ))
-                        .toList(),
-                    selectedOptionBuilder: (context, value) => Text(value),
-                    onChanged: (String? value) =>
-                        setState(() => samplingMethod = value ?? 'euler_a'),
+            SettingHelp(
+              message: 'The sampler determines how the model removes noise at each step. Different samplers trade speed, smoothness and detail differently. Start with a model-recommended sampler; Euler a is a common SD 1.5 choice.',
+              child: Row(
+                children: [
+                  const Text('Sampling Method'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ShadSelect<String>(
+                      placeholder: const Text('euler_a'),
+                      options: samplingMethods
+                          .map((method) => ShadOption(
+                                value: method,
+                                child: Text(method),
+                              ))
+                          .toList(),
+                      selectedOptionBuilder: (context, value) => Text(value),
+                      onChanged: (String? value) =>
+                          setState(() => samplingMethod = value ?? 'euler_a'),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             SettingHelp(
@@ -3304,57 +3313,67 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                const Text('Width'),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ShadSelect<int>(
-                    maxHeight: 200, // Added max height
-                    placeholder: const Text('512'),
-                    options: getWidthOptions()
-                        .map((w) => ShadOption(
-                              value: w,
-                              child: Text(w.toString()),
-                            ))
-                        .toList(),
-                    selectedOptionBuilder: (context, value) =>
-                        Text(value.toString()),
-                    onChanged: (int? value) {
-                      if (value != null) setState(() => width = value);
-                    },
+            SettingHelp(
+              message: 'Width sets the horizontal pixel count of the generated image. Larger dimensions consume substantially more memory and can slow down or crash generation on a phone.',
+              child: Row(
+                children: [
+                  const Text('Width'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ShadSelect<int>(
+                      maxHeight: 200,
+                      placeholder: const Text('512'),
+                      options: getWidthOptions()
+                          .map((w) => ShadOption(value: w, child: Text(w.toString())))
+                          .toList(),
+                      selectedOptionBuilder: (context, value) => Text(value.toString()),
+                      onChanged: (int? value) {
+                        if (value != null) setState(() => width = value);
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                const Text('Height'),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ShadSelect<int>(
-                    maxHeight: 200, // Added max height
-                    placeholder: const Text('512'),
-                    options: getHeightOptions()
-                        .map((h) => ShadOption(
-                              value: h,
-                              child: Text(h.toString()),
-                            ))
-                        .toList(),
-                    selectedOptionBuilder: (context, value) =>
-                        Text(value.toString()),
-                    onChanged: (int? value) {
-                      if (value != null) setState(() => height = value);
-                    },
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            SettingHelp(
+              message: 'Height sets the vertical pixel count. Width × height determines the canvas size; raising both dimensions increases memory use quickly. Start small on the Pixel and increase gradually.',
+              child: Row(
+                children: [
+                  const Text('Height'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ShadSelect<int>(
+                      maxHeight: 200,
+                      placeholder: const Text('512'),
+                      options: getHeightOptions()
+                          .map((h) => ShadOption(value: h, child: Text(h.toString())))
+                          .toList(),
+                      selectedOptionBuilder: (context, value) => Text(value.toString()),
+                      onChanged: (int? value) {
+                        if (value != null) setState(() => height = value);
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 16),
-            const Text('Seed (-1 for random)'),
-            const SizedBox(height: 8),
-            ShadInput(
-              placeholder: const Text('Seed'),
-              keyboardType: TextInputType.number,
-              onChanged: (String? v) => setState(() => seed = v ?? "-1"),
-              initialValue: seed,
+            SettingHelp(
+              message: 'The seed initializes the random noise. A fixed seed helps reproduce a similar result when the model, prompt, sampler, steps and other settings are unchanged. Use -1 for a new random seed.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Seed (-1 for random)'),
+                  const SizedBox(height: 8),
+                  ShadInput(
+                    placeholder: const Text('Seed'),
+                    keyboardType: TextInputType.number,
+                    onChanged: (String? v) => setState(() => seed = v ?? "-1"),
+                    initialValue: seed,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             Row(
