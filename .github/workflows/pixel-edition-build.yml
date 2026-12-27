@@ -1,0 +1,63 @@
+name: Pixel Edition Android APK
+
+on:
+  push:
+    branches:
+      - pixel-edition
+    paths:
+      - "**/*.dart"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/pixel-edition-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixel-edition-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-arm64:
+    name: Build Android ARM64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      - name: Show toolchain versions
+        run: |
+          flutter --version
+          java --version
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Build release APK for 64-bit Android
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: local-diffusion-pixel-edition-arm64
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
