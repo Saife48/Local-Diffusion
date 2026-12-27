@@ -70,7 +70,7 @@ jobs:
 
           # An APK is itself a ZIP archive. Validate it before uploading.
           unzip -t "$APK_PATH" >/dev/null
-          sha256sum "$APK_PATH" > "${APK_PATH}.sha256"
+          (cd dist && sha256sum "${ARTIFACT_STEM}.apk" > "${ARTIFACT_STEM}.apk.sha256")
 
           cat > dist/INSTALL.txt <<EOF
           Local Diffusion Pixel Edition
