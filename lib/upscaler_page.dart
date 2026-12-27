@@ -18,6 +18,7 @@ import 'package:before_after/before_after.dart';
 import 'img2img_page.dart';
 import 'main.dart';
 import 'photomaker_page.dart';
+import 'pixel_settings_page.dart';
 import 'pixel_edition_preferences.dart';
 
 class UpscalerPage extends StatefulWidget {
@@ -428,6 +429,20 @@ class _UpscalerPageState extends State<UpscalerPage> {
                     context,
                     MaterialPageRoute(
                         builder: (context) => const OutpaintingPage()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.tune, size: 30),
+                title: const Text(
+                  'Pixel Edition Settings',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PixelSettingsPage()),
                   );
                 },
               ),

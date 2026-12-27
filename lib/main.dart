@@ -1602,9 +1602,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                     FFIBindings.initializeBindings(
                                         newBackend); // Re-init FFI
                                     setState(() {
-                                      _selectedBackend = newBackend;
+                                      _selectedBackend = FFIBindings.getCurrentBackend();
                                       // Re-fetch cores in case it changes based on backend (though unlikely)
-                                      _cores = FFIBindings.getCores() * 2;
+                                      _cores = FFIBindings.getCores();
                                     });
                                     print(
                                         "Backend changed to: $_selectedBackend");
@@ -1620,9 +1620,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                           FFIBindings.initializeBindings(
                               newBackend); // Re-init FFI
                           setState(() {
-                            _selectedBackend = newBackend;
+                            _selectedBackend = FFIBindings.getCurrentBackend();
                             // Re-fetch cores
-                            _cores = FFIBindings.getCores() * 2;
+                            _cores = FFIBindings.getCores();
                           });
                           print("Backend changed to: $_selectedBackend");
                         }

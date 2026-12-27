@@ -2,6 +2,7 @@ import 'dart:io';
 import 'cloud_backup_page.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'pixel_settings_page.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
 import 'generated_preview_panel.dart';
@@ -168,7 +169,7 @@ class _ScribblePageState extends State<ScribblePage>
   @override
   void initState() {
     super.initState();
-    _cores = FFIBindings.getCores() * 2;
+    _cores = FFIBindings.getCores();
   }
 
   @override
@@ -1471,6 +1472,20 @@ class _ScribblePageState extends State<ScribblePage>
                 );
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.tune, size: 30),
+              title: const Text(
+                'Pixel Edition Settings',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PixelSettingsPage()),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -1638,7 +1653,7 @@ class _ScribblePageState extends State<ScribblePage>
                                     FFIBindings.initializeBindings(
                                         newBackend); // Re-init FFI
                                     setState(() {
-                                      _selectedBackend = newBackend;
+                                      _selectedBackend = FFIBindings.getCurrentBackend();
                                       _cores = FFIBindings.getCores() *
                                           2; // Re-fetch cores
                                     });
@@ -1657,9 +1672,9 @@ class _ScribblePageState extends State<ScribblePage>
                           FFIBindings.initializeBindings(
                               newBackend); // Re-init FFI
                           setState(() {
-                            _selectedBackend = newBackend;
+                            _selectedBackend = FFIBindings.getCurrentBackend();
                             _cores =
-                                FFIBindings.getCores() * 2; // Re-fetch cores
+                                FFIBindings.getCores(); // Re-fetch cores
                           });
                           print(
                               "Scribble: Backend changed to: $_selectedBackend");

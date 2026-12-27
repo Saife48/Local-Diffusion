@@ -93,10 +93,11 @@ extension ScheduleExtension on Schedule {
 
 class FFIBindings {
   static DynamicLibrary? _lib;
-  static String _currentBackend = 'CPU'; // Default backend
+  static String _currentBackend = 'CPU'; // Actual loaded backend after fallback.
+  static String? _lastBackendError;
 
-  // Getter for the currently loaded backend
   static String getCurrentBackend() => _currentBackend;
+  static String? getLastBackendError() => _lastBackendError;
 
   // Function to get the library name based on the backend
   static String _getLibraryName(String backend) {
@@ -112,23 +113,33 @@ class FFIBindings {
   }
 
   // Modified load library function
-  static void _loadLibrary(String backend) {
+  static void _loadLibrary(String backend, {bool isFallback = false}) {
     if (Platform.isAndroid) {
       final libraryName = _getLibraryName(backend);
       print("Attempting to load library: $libraryName");
       try {
         _lib = DynamicLibrary.open(libraryName);
         _currentBackend = backend;
+        if (!isFallback) _lastBackendError = null;
         print("Successfully loaded: $libraryName");
       } catch (e) {
         print("Error loading library $libraryName: $e");
         // Fallback or handle error appropriately
         // Maybe try loading the default CPU library if the specific one fails?
         if (backend != 'CPU') {
+          final requestedError =
+              "Could not load $backend backend ($e). CPU fallback was requested.";
           print("Falling back to CPU library.");
-          _loadLibrary('CPU'); // Try loading default
+          try {
+            _loadLibrary('CPU', isFallback: true);
+            _lastBackendError = requestedError;
+          } catch (cpuError) {
+            _lastBackendError =
+                "$requestedError CPU fallback also failed: $cpuError";
+            rethrow;
+          }
         } else {
-          // If even CPU fails, rethrow or handle as critical error
+          _lastBackendError = "Could not load CPU backend: $e";
           rethrow;
         }
       }
@@ -136,6 +147,7 @@ class FFIBindings {
       // Handle other platforms if necessary, default to process()
       _lib = DynamicLibrary.process();
       _currentBackend = 'Process'; // Indicate process library used
+      _lastBackendError = null;
       print(
           "Loaded library via DynamicLibrary.process() for non-Android platform.");
     }

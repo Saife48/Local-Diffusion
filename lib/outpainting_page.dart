@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
+import 'pixel_settings_page.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
 import 'generated_preview_panel.dart';
@@ -186,7 +187,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
   @override
   void initState() {
     super.initState();
-    _cores = FFIBindings.getCores() * 2;
+    _cores = FFIBindings.getCores();
     _cannyProcessor = CannyProcessor();
     _cannyProcessor!.init();
 
@@ -1154,6 +1155,20 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                 Navigator.pop(context); // Close drawer, already here
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.tune, size: 30),
+              title: const Text(
+                'Pixel Edition Settings',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PixelSettingsPage()),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -1282,7 +1297,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                                     FFIBindings.initializeBindings(
                                         newBackend); // Re-init FFI
                                     setState(() {
-                                      _selectedBackend = newBackend;
+                                      _selectedBackend = FFIBindings.getCurrentBackend();
                                       _cores = FFIBindings.getCores() *
                                           2; // Re-fetch cores
                                     });
@@ -1301,9 +1316,9 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                           FFIBindings.initializeBindings(
                               newBackend); // Re-init FFI
                           setState(() {
-                            _selectedBackend = newBackend;
+                            _selectedBackend = FFIBindings.getCurrentBackend();
                             _cores =
-                                FFIBindings.getCores() * 2; // Re-fetch cores
+                                FFIBindings.getCores(); // Re-fetch cores
                           });
                           print(
                               "Outpainting: Backend changed to: $_selectedBackend");
