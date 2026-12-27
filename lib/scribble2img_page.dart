@@ -2,6 +2,7 @@ import 'dart:io';
 import 'cloud_backup_page.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'prompt_tools.dart';
 import 'pixel_settings_page.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
@@ -57,6 +58,7 @@ class _ScribblePageState extends State<ScribblePage>
   int _cores = 0;
   List<String> _loraNames = [];
   final TextEditingController _promptController = TextEditingController();
+  final TextEditingController _negativePromptController = TextEditingController();
   final Map<String, OverlayEntry?> _overlayEntries = {};
   final GlobalKey _promptFieldKey = GlobalKey();
   final Map<String, GlobalKey> _loraKeys = {};
@@ -72,6 +74,7 @@ class _ScribblePageState extends State<ScribblePage>
   String seed = "-1";
   String prompt = '';
   String negativePrompt = '';
+      _negativePromptController.clear();
   double progress = 0;
   String status = '';
   Map<String, bool> loadedComponents = {};
@@ -180,7 +183,8 @@ class _ScribblePageState extends State<ScribblePage>
     _loadingErrorTimer?.cancel(); // Cancel the general loading error timer
     _processor?.dispose();
     _drawingController.dispose(); // Dispose drawing controller
-    _promptController.dispose(); // Dispose text controller
+    _promptController.dispose();
+    _negativePromptController.dispose(); // Dispose text controller
     _skipLayersController.dispose(); // Dispose new controller
     _scrollController.dispose(); // Dispose ScrollController
     super.dispose();
@@ -2628,9 +2632,18 @@ class _ScribblePageState extends State<ScribblePage>
               message: "Describe unwanted elements or defects. Negative prompts are model-dependent and may have little effect on some distilled models.",
               child: ShadInput(
               placeholder: const Text('Negative Prompt'),
+              controller: _negativePromptController,
               onChanged: (String? v) =>
                   setState(() => negativePrompt = v ?? ''),
             ),
+            ),
+            const SizedBox(height: 8),
+            PromptToolsButton(
+              promptController: _promptController,
+              negativePromptController: _negativePromptController,
+              onPromptChanged: (value) => setState(() => prompt = value),
+              onNegativePromptChanged: (value) =>
+                  setState(() => negativePrompt = value),
             ),
             const SizedBox(height: 16),
             // --- New Advanced Sampling Options Accordion ---

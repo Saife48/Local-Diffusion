@@ -7,6 +7,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math; // Import dart:math
 
 import 'package:flutter/material.dart';
+import 'prompt_tools.dart';
 import 'pixel_settings_page.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
@@ -59,6 +60,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
   int _cores = 0;
   List<String> _loraNames = [];
   final TextEditingController _promptController = TextEditingController();
+  final TextEditingController _negativePromptController = TextEditingController();
   final Map<String, OverlayEntry?> _overlayEntries = {};
   final GlobalKey _promptFieldKey = GlobalKey();
   final Map<String, GlobalKey> _loraKeys = {};
@@ -74,6 +76,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
   String seed = "-1";
   String prompt = '';
   String negativePrompt = '';
+      _negativePromptController.clear();
   double progress = 0;
   String status = '';
   Map<String, bool> loadedComponents = {};
@@ -231,7 +234,8 @@ class _Img2ImgPageState extends State<Img2ImgPage>
     _processor?.dispose();
     _processor = null;
     _cannyProcessor?.dispose();
-    _promptController.dispose(); // Dispose text controller
+    _promptController.dispose();
+    _negativePromptController.dispose(); // Dispose text controller
     _skipLayersController.dispose(); // Dispose the new controller
     _scrollController.dispose(); // Dispose ScrollController
     super.dispose();
@@ -2733,10 +2737,19 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                 message: "Describe unwanted elements or defects. Negative prompts are model-dependent and may have little effect on some distilled models.",
                 child: ShadInput(
               placeholder: const Text('Negative Prompt'),
+              controller: _negativePromptController,
               onChanged: (String? v) =>
                   setState(() => negativePrompt = v ?? ''),
             ),
               ),
+            const SizedBox(height: 8),
+            PromptToolsButton(
+              promptController: _promptController,
+              negativePromptController: _negativePromptController,
+              onPromptChanged: (value) => setState(() => prompt = value),
+              onNegativePromptChanged: (value) =>
+                  setState(() => negativePrompt = value),
+            ),
             const SizedBox(height: 16),
 
             // --- New Advanced Sampling Options Accordion (Copied from main.dart, VAE Tiling moved here) ---

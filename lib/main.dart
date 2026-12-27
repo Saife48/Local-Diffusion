@@ -3,6 +3,7 @@ import 'cloud_backup_page.dart';
 import 'dart:typed_data';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
+import 'prompt_tools.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:ui' as ui;
 import 'dart:async';
@@ -266,6 +267,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   int _cpuThreads = 0; // 0 keeps the original native automatic default
   List<String> _loraNames = [];
   final TextEditingController _promptController = TextEditingController();
+  final TextEditingController _negativePromptController = TextEditingController();
   final Map<String, OverlayEntry?> _overlayEntries = {};
   final GlobalKey _promptFieldKey = GlobalKey();
   final Map<String, GlobalKey> _loraKeys = {};
@@ -297,6 +299,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   Map<String, dynamic>? _batchRequest;
   String prompt = '';
   String negativePrompt = '';
+      _negativePromptController.clear();
   double progress = 0;
   String status = '';
   Map<String, bool> loadedComponents = {};
@@ -591,6 +594,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
     _processor?.dispose();
     _cannyProcessor?.dispose();
     _promptController.dispose();
+    _negativePromptController.dispose();
     _skipLayersController.dispose(); // Dispose the new controller
     _scrollController.dispose(); // Dispose ScrollController
     super.dispose();
@@ -2953,9 +2957,18 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               message: 'Describe things you want the model to avoid, such as unwanted objects, visual defects or styles. Negative prompts are model-dependent and may have little effect on some distilled checkpoints.',
               child: ShadInput(
                 placeholder: const Text('Negative Prompt'),
+              controller: _negativePromptController,
                 onChanged: (String? v) =>
                     setState(() => negativePrompt = v ?? ''),
               ),
+            ),
+            const SizedBox(height: 8),
+            PromptToolsButton(
+              promptController: _promptController,
+              negativePromptController: _negativePromptController,
+              onPromptChanged: (value) => setState(() => prompt = value),
+              onNegativePromptChanged: (value) =>
+                  setState(() => negativePrompt = value),
             ),
             const SizedBox(height: 16),
 
