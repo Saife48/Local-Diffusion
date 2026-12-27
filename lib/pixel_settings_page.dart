@@ -304,6 +304,7 @@ class _ModelCpuProfilesState extends State<_ModelCpuProfiles> {
                         border: OutlineInputBorder(),
                       ),
                       textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() {}),
                       onSubmitted: (_) => _saveProfile(),
                     ),
                     const SizedBox(height: 12),

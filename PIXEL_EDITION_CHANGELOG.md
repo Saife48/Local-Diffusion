@@ -8,6 +8,7 @@ The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The 
 - Added Cool & Quiet, Balanced and Max Throughput CPU worker profiles, shared across Text-to-Image, the Img2Img family and the upscaler.
 - Removed the remaining `getCores() × 2` assumptions. The app now uses the native core count as its upper bound instead of automatically doubling it.
 - Added a truthful backend status: when Vulkan or OpenCL library loading falls back to CPU, the UI reports the backend that actually loaded and surfaces the fallback error.
+- Added persistent per-model CPU worker overrides. Model filenames are matched case-insensitively, with the global CPU profile used for models without an override. The setting is shared by Text-to-Image, Img2Img-family modes and the upscaler.
 - Added the Pixel Edition Settings entry to all generation-mode drawers and the upscaler.
 
 ### Image-generation workflow

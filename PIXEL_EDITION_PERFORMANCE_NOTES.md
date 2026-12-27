@@ -35,3 +35,7 @@ No performance improvement should be claimed until these tests are recorded.
 ## Sequential image variants
 
 Text-to-Image now has an optional 1–4 variant queue. It sends one normal single-image request at a time to the already-loaded model, waits for the result to be saved, then starts the next request. For a fixed seed, subsequent variants use seed + 1; seed -1 asks the native engine for a fresh random seed each time. This is a usability feature, not a per-image speedup. It avoids native multi-image output handling because the current Dart FFI path reads and frees only one returned SDImage structure.
+
+## Per-model CPU worker overrides
+
+Pixel Edition can save a worker-count override keyed by the exact model filename (case-insensitive). Text-to-Image, Img2Img-family processors and the upscaler resolve the override when a model is loaded. Models without an override use the global Cool & Quiet, Balanced or Max throughput profile. An override only changes the native inference worker count; it does not bind workers to Tensor G2 CPU clusters or alter system-level scheduling. The best value for each model remains unmeasured until the user chooses to test it on-device.
