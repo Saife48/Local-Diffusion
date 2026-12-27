@@ -3582,6 +3582,43 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ),
             ),
             const SizedBox(height: 16),
+            ShadAccordion<Map<String, dynamic>>(
+              children: [
+                ShadAccordionItem<Map<String, dynamic>>(
+                  value: const {'generation-presets': true},
+                  title: const Text('Saved Generation Presets'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Save sampler, guidance, steps, dimensions and advanced sampling values. Prompts and negative prompts are not stored. Presets remember the model filename they were saved with, but never switch models automatically.',
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ShadButton.outline(
+                              enabled: !(isModelLoading || isGenerating),
+                              onPressed: _saveGenerationPreset,
+                              child: const Text('Save current settings'),
+                            ),
+                            ShadButton(
+                              enabled: !(isModelLoading || isGenerating),
+                              onPressed: _loadGenerationPreset,
+                              child: const Text('Load a preset'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Row(
               // Wrap buttons in a Row
               children: [
