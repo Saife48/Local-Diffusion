@@ -2178,7 +2178,7 @@ class _PhotomakerPageState extends State<PhotomakerPage>
               ),
             const SizedBox(height: 16),
             SettingHelp(
-                message: "Controls how strongly the reference photos influence identity and appearance in the generated image. Higher values emphasize the reference identity; lower values allow more freedom from the text prompt.",
+                message: "Controls the strength of PhotoMaker's reference/style conditioning. Higher values emphasize the reference influence; lower values allow the text prompt and model more freedom.",
                 child: Row(
               children: [
                 const Text('Style Strength'),
