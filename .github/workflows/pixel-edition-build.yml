@@ -112,7 +112,7 @@ jobs:
             if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
           if (( ${#missing[@]} > 0 )); then
-            printf '::error::Missing stable signing secrets: %s\\n' "${missing[*]}"
+            echo "::error::Missing stable signing secrets: ${missing[*]}"
             echo 'Create these under Settings > Secrets and variables > Actions before building a release.'
             exit 1
           fi
