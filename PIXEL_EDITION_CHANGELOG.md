@@ -1,6 +1,6 @@
 # Local Diffusion – Pixel Edition
 
-This file records custom changes made on the \`pixel-edition\` branch. The upstream \`main\` branch is kept unchanged.
+This file records custom changes made on the `pixel-edition` branch. The upstream `main` branch is kept unchanged.
 
 ## Target device
 
@@ -19,10 +19,10 @@ This file records custom changes made on the \`pixel-edition\` branch. The upstr
 
 ### Read-only Pixel performance panel
 - Refreshes approximately every two seconds while the main screen is alive.
-- Reads RAM totals and availability from \`/proc/meminfo\`.
-- Reads active swap totals/usage from \`/proc/swaps\`.
+- Reads RAM totals and availability from `/proc/meminfo`.
+- Reads active swap totals/usage from `/proc/swaps`.
 - Reads zRAM disk size and compression statistics when exposed in sysfs.
-- Estimates aggregate and per-core CPU utilization from successive \`/proc/stat\` samples.
+- Estimates aggregate and per-core CPU utilization from successive `/proc/stat` samples.
 - Reads CPU frequencies where Android exposes the relevant cpufreq nodes.
 - Attempts to read Mali GPU frequency from devfreq.
 - Attempts to read accessible thermal zones.
@@ -36,11 +36,11 @@ This file records custom changes made on the \`pixel-edition\` branch. The upstr
 - Temperature labels are kernel thermal-zone names and may not map cleanly to CPU/GPU package temperatures.
 - CPU utilization is observational only. CPU affinity, governors, frequencies, GPU clocks and thermal limits are not changed.
 - The configurable thread-count option passes `n_threads` to the existing native context initializer. Its effect must be benchmarked on-device; more threads are not guaranteed to be faster.
-- This repository contains prebuilt ARM64 native shared libraries under \`android/app/src/main/jniLibs/arm64-v8a\`. No native C++ engine source/build tree was found in the checked repository paths, so Tensor G2-specific native compiler or Vulkan changes are not included yet.
+- This repository contains prebuilt ARM64 native shared libraries under `android/app/src/main/jniLibs/arm64-v8a`. No native C++ engine source/build tree was found in the checked repository paths, so Tensor G2-specific native compiler or Vulkan changes are not included yet.
 - The new monitor and preview control have been committed but still require Flutter/Android compilation and on-device testing.
 
 ## Validation status
 
-- Source changes are committed to \`pixel-edition\`.
+- Source changes are committed to `pixel-edition`.
 - GitHub Actions workflow added for an ARM64 release APK.
 - No successful APK build is claimed until the workflow completes successfully.
