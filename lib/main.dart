@@ -388,6 +388,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       modelName: _currentModelName(),
       createdAt: DateTime.now(),
       settings: {
+        'generationMode': 'text-to-image',
         'samplingMethod': samplingMethod,
         'cfg': cfg,
         'steps': steps,
@@ -417,7 +418,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
     if (isGenerating || isModelLoading) return;
 
     try {
-      final presets = await _presetStore.loadAll();
+      final presets = await _presetStore.loadForMode('text-to-image');
       if (!mounted) return;
       if (presets.isEmpty) {
         _showPresetNotice('No saved presets yet. Save one first.');

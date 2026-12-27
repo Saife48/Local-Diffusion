@@ -12,6 +12,7 @@ import 'pixel_settings_page.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
 import 'generated_preview_panel.dart';
+import 'generation_preset_panel.dart';
 import 'generation_history_page.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:file_picker/file_picker.dart';
@@ -86,6 +87,12 @@ class InpaintingPage extends StatefulWidget {
 
 class _InpaintingPageState extends State<InpaintingPage>
     with SingleTickerProviderStateMixin {
+  String _currentPresetModelName() {
+    final modelPath = _processor?.modelPath;
+    if (modelPath == null || modelPath.isEmpty) return 'No model loaded';
+    return modelPath.split(Platform.pathSeparator).last;
+  }
+
   final ScrollController _scrollController =
       ScrollController(); // Add ScrollController
   Timer? _modelErrorTimer;
@@ -3606,6 +3613,59 @@ class _InpaintingPageState extends State<InpaintingPage>
               initialValue: seed,
             ),
                 ),
+            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            GenerationPresetPanel(
+              mode: 'inpainting',
+              modelName: _currentPresetModelName(),
+              enabled: !(isModelLoading || isGenerating),
+              captureSettings: () => {
+                  'samplingMethod': samplingMethod,
+                  'cfg': cfg,
+                  'steps': steps,
+                  'seed': seed,
+                  'eta': eta,
+                  'guidance': guidance,
+                  'slgScale': slgScale,
+                  'skipLayersText': skipLayersText,
+                  'skipLayerStart': skipLayerStart,
+                  'skipLayerEnd': skipLayerEnd,
+                  'clipSkip': clipSkip,
+                  'width': width,
+                  'height': height,
+                  'strength': strength,
+                  'controlStrength': controlStrength,
+                  'invertMask': _invertMask,
+              },
+              onApply: (values) {
+                  double readDouble(String key, double fallback) =>
+                      (values[key] as num?)?.toDouble() ?? fallback;
+                  int readInt(String key, int fallback) =>
+                      (values[key] as num?)?.toInt() ?? fallback;
+                  String readString(String key, String fallback) =>
+                      values[key] is String ? values[key] as String : fallback;
+                  setState(() {
+                    samplingMethod = readString('samplingMethod', samplingMethod);
+                    cfg = readDouble('cfg', cfg);
+                    steps = readInt('steps', steps);
+                    seed = readString('seed', seed);
+                    eta = readDouble('eta', eta);
+                    guidance = readDouble('guidance', guidance);
+                    slgScale = readDouble('slgScale', slgScale);
+                    skipLayersText = readString('skipLayersText', skipLayersText);
+                    _skipLayersController.text = skipLayersText;
+                    _skipLayersErrorText = null;
+                    skipLayerStart = readDouble('skipLayerStart', skipLayerStart);
+                    skipLayerEnd = readDouble('skipLayerEnd', skipLayerEnd);
+                    clipSkip = readDouble('clipSkip', clipSkip);
+                    width = readInt('width', width);
+                    height = readInt('height', height);
+                    strength = readDouble('strength', strength);
+                    controlStrength = readDouble('controlStrength', controlStrength);
+                    _invertMask = (values['invertMask'] as bool?) ?? _invertMask;
+                  });
+              },
+            ),
             const SizedBox(height: 16),
             Row(
               // Wrap buttons in a Row

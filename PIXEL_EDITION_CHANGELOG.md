@@ -12,6 +12,8 @@ The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The 
 - Added the Pixel Edition Settings entry to all generation-mode drawers and the upscaler.
 
 ### Image-generation workflow
+- Added reusable, mode-specific generation presets to Text-to-Image, Img2Img, Inpainting, Outpainting, Scribble-to-Image and PhotoMaker. Each mode has its own preset list, so identically named presets cannot overwrite another mode's settings.
+- Presets capture sampler, CFG, steps, seed, advanced sampling values and relevant mode-specific controls (such as denoising strength, Outpainting padding, or PhotoMaker style strength). Prompts, input images, masks and model files are not stored; loading a preset never changes the active model.
 - Added a sequential Text-to-Image variant queue for 1–4 images. Each image is generated and saved one at a time while reusing the loaded model. Fixed seeds increment for each variant; seed `-1` requests a new random seed per image.
 - Added local Prompt Tools to all six generation modes. Style phrases and common negative-prompt starters append to existing text; they do not overwrite it and use no network service.
 - Added a private custom prompt snippet library: save named positive- or negative-prompt fragments, append them in any generation mode, and delete them when no longer needed.
@@ -69,8 +71,8 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - A new generation automatically shows its result.
 - Clearing/resetting app state restores preview visibility.
 
-### Saved Text-to-Image presets
-- Added a save/load panel for generation settings.
+### Saved generation presets
+- Added save/load presets for all six generation modes using separate mode-scoped lists.
 - Presets store sampler, CFG, steps, resolution, seed, ETA, guidance, SLG values, clip skip and ControlNet strength.
 - Presets are stored in app-private support storage; no extra storage permission is required.
 - Prompt and negative prompt text are deliberately excluded.

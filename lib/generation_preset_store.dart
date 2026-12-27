@@ -77,11 +77,26 @@ class GenerationPresetStore {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
+  Future<List<GenerationPreset>> loadForMode(String mode) async {
+    final presets = await loadAll();
+    return presets.where((preset) {
+      // Presets created before mode support belong to Text-to-Image.
+      final savedMode =
+          (preset.settings['generationMode'] ?? 'text-to-image').toString();
+      return savedMode == mode;
+    }).toList();
+  }
+
   Future<void> save(GenerationPreset preset) async {
     final presets = await loadAll();
-    presets.removeWhere(
-      (item) => item.name.toLowerCase() == preset.name.toLowerCase(),
-    );
+    final presetMode =
+        (preset.settings['generationMode'] ?? 'text-to-image').toString();
+    presets.removeWhere((item) {
+      final itemMode =
+          (item.settings['generationMode'] ?? 'text-to-image').toString();
+      return item.name.toLowerCase() == preset.name.toLowerCase() &&
+          itemMode == presetMode;
+    });
     presets.add(preset);
 
     final file = await _getFile();
@@ -92,11 +107,14 @@ class GenerationPresetStore {
     );
   }
 
-  Future<void> delete(String name) async {
+  Future<void> delete(String name, {String? mode}) async {
     final presets = await loadAll();
-    presets.removeWhere(
-      (item) => item.name.toLowerCase() == name.toLowerCase(),
-    );
+    presets.removeWhere((item) {
+      final itemMode =
+          (item.settings['generationMode'] ?? 'text-to-image').toString();
+      return item.name.toLowerCase() == name.toLowerCase() &&
+          (mode == null || itemMode == mode);
+    });
 
     final file = await _getFile();
     await file.writeAsString(
