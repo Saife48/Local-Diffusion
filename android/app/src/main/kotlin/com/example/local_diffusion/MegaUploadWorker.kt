@@ -34,7 +34,11 @@ class MegaUploadWorker(
             remoteName
         )
         if (!uploaded) {
-            return if (runAttemptCount >= 8) Result.failure() else Result.retry()
+            if (runAttemptCount >= 8) {
+                try { file.delete() } catch (_: Exception) { }
+                return Result.failure()
+            }
+            return Result.retry()
         }
 
         // Remove the temporary upload copy only after the SDK confirms success.
