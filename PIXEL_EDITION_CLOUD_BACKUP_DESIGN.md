@@ -1,6 +1,14 @@
 # Pixel Edition cloud backup design
 
-Status: design decision only — no cloud upload code or cloud settings are included in V1.3.0.
+Status: implementation in progress on `pixel-edition`. No cloud-enabled APK has passed compilation or on-device tests yet.
+
+Current source work:
+- Pinned the official MEGA SDK to v10.23.0 and added an isolated ARM64/NDK 27.1.12297006 build workflow.
+- Added a Kotlin SDK manager, Android Keystore AES-GCM session vault, WorkManager upload queue, Wi-Fi/mobile-data policy checks, and a Flutter Cloud Backup settings page.
+- Added opt-in upload enqueue calls for newly generated images from the two shared image-saving processors. Prompt, negative prompt and generation settings are not passed to MEGA.
+- The cloud switch defaults off. Wi-Fi-only defaults on; mobile data defaults off.
+- The SDK build is still being validated. The MEGA app key is not yet configured in GitHub Actions, and no live-account login, restore, upload or E2EE verification has been completed.
+
 
 ## Preferred provider: MEGA
 
