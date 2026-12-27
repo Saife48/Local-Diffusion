@@ -169,9 +169,9 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
       await for (final item in dir.list(followLinks: true)) {
         if (item is! Directory) continue;
         final node = item.path.split('/').last.toLowerCase();
-        final name = (await _read('\${item.path}/name') ?? '').toLowerCase();
+        final name = (await _read('${item.path}/name') ?? '').toLowerCase();
         if (!node.contains('mali') && !name.contains('mali')) continue;
-        final hz = int.tryParse((await _read('\${item.path}/cur_freq') ?? '').trim());
+        final hz = int.tryParse((await _read('${item.path}/cur_freq') ?? '').trim());
         if (hz != null && hz > 0) return hz / 1000000.0;
       }
     } catch (_) {
@@ -188,8 +188,8 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
       await for (final item in dir.list(followLinks: true)) {
         if (item is! Directory ||
             !item.path.split('/').last.startsWith('thermal_zone')) continue;
-        final name = (await _read('\${item.path}/type') ?? 'Thermal sensor').trim();
-        final raw = int.tryParse((await _read('\${item.path}/temp') ?? '').trim());
+        final name = (await _read('${item.path}/type') ?? 'Thermal sensor').trim();
+        final raw = int.tryParse((await _read('${item.path}/temp') ?? '').trim());
         if (raw == null || raw <= 0) continue;
         final celsius = raw >= 1000 ? raw / 1000.0 : raw.toDouble();
         if (celsius > 0 && celsius <= 130) {
@@ -204,12 +204,12 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
   }
 
   String _kb(int? value) =>
-      value == null ? 'Unavailable' : '\${(value / 1024).toStringAsFixed(0)} MB';
+      value == null ? 'Unavailable' : '${(value / 1024).toStringAsFixed(0)} MB';
   String _bytes(int? value) => value == null
       ? 'Unavailable'
-      : '\${(value / 1048576).toStringAsFixed(0)} MB';
+      : '${(value / 1048576).toStringAsFixed(0)} MB';
   String _percent(double? value) =>
-      value == null ? '—' : '\${value.toStringAsFixed(0)}%';
+      value == null ? '—' : '${value.toStringAsFixed(0)}%';
 
   Widget _metric(String label, String value, {String? detail}) => Expanded(
         child: Padding(
@@ -233,7 +233,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
 
   Widget _coreRow(String name, double? usage, double? mhz) {
     final value = usage == null ? 'Sampling…' : _percent(usage);
-    final frequency = mhz == null ? '' : ' • \${mhz.toStringAsFixed(0)} MHz';
+    final frequency = mhz == null ? '' : ' • ${mhz.toStringAsFixed(0)} MHz';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -279,7 +279,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
         title: const Text('Pixel performance'),
         subtitle: Text(s == null
             ? 'Reading device telemetry…'
-            : 'RAM \${_kb(available)} available • CPU \${_percent(cpuTotal)}'),
+            : 'RAM ${_kb(available)} available • CPU ${_percent(cpuTotal)}'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         children: [
           if (s == null)
@@ -290,27 +290,27 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
             Row(children: [
               _metric('RAM used',
                   total != null && available != null ? _kb(total - available) : 'Unavailable',
-                  detail: 'of \${_kb(total)}'),
+                  detail: 'of ${_kb(total)}'),
               _metric('RAM available', _kb(available)),
             ]),
             if (ramFraction != null) LinearProgressIndicator(value: ramFraction),
             Row(children: [
               _metric('Swap used', _kb(s.swapUsedKb),
-                  detail: 'of \${_kb(s.swapTotalKb)}'),
+                  detail: 'of ${_kb(s.swapTotalKb)}'),
               _metric('zRAM compressed', _bytes(s.zramCompressedBytes),
-                  detail: 'RAM used: \${_bytes(s.zramMemoryBytes)}'),
+                  detail: 'RAM used: ${_bytes(s.zramMemoryBytes)}'),
             ]),
             Row(children: [
               _metric('CPU total', _percent(cpuTotal)),
               _metric('Mali GPU frequency',
                   s.gpuFrequencyMhz == null
                       ? 'Unavailable'
-                      : '\${s.gpuFrequencyMhz!.toStringAsFixed(0)} MHz'),
+                      : '${s.gpuFrequencyMhz!.toStringAsFixed(0)} MHz'),
             ]),
             if (s.zramDiskBytes != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text('zRAM device size: \${_bytes(s.zramDiskBytes)}',
+                child: Text('zRAM device size: ${_bytes(s.zramDiskBytes)}',
                     style: Theme.of(context).textTheme.labelSmall),
               ),
             const SizedBox(height: 8),
@@ -344,7 +344,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
                           child: Text(reading.name,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodySmall)),
-                      Text('\${reading.celsius.toStringAsFixed(1)} °C',
+                      Text('${reading.celsius.toStringAsFixed(1)} °C',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: reading.celsius >= 80
                                     ? Colors.redAccent
@@ -365,7 +365,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
             Row(children: [
               _metric('Average speed', widget.stepsPerSecond == null
                   ? '—'
-                  : '\${widget.stepsPerSecond!.toStringAsFixed(2)} steps/s'),
+                  : '${widget.stepsPerSecond!.toStringAsFixed(2)} steps/s'),
               const Spacer(),
             ]),
             Align(
@@ -381,7 +381,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
             Align(
               alignment: Alignment.centerRight,
               child: Text(
-                'Updated \${TimeOfDay.fromDateTime(s.sampledAt).format(context)}',
+                'Updated ${TimeOfDay.fromDateTime(s.sampledAt).format(context)}',
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ),
