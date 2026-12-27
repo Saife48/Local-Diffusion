@@ -22,6 +22,7 @@ import 'outpainting_page.dart';
 import 'image_processing_utils.dart'; // Import the new utility
 import 'pixel_performance_monitor.dart';
 import 'setting_help.dart';
+import 'generation_keep_alive.dart';
 import 'generation_preset_store.dart';
 
 void main() {
@@ -570,6 +571,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
 
   @override
   void dispose() {
+    unawaited(GenerationKeepAlive.stop());
     _errorMessageTimer?.cancel(); // Keep for non-loading TAESD errors if needed
     _loadingErrorTimer?.cancel(); // Cancel the general loading error timer
     _processor?.dispose();
@@ -754,6 +756,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
           result['generationTime']; // Extract time from map
 
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await GenerationKeepAlive.stop();
 
       _generationStopwatch.stop();
       setState(() {
@@ -786,6 +789,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
 
   // New method to handle loading errors centrally
   void _handleLoadingError(String errorType, String errorMessage) {
+    unawaited(GenerationKeepAlive.stop());
     _loadingErrorTimer?.cancel(); // Cancel previous timer if any
 
     // Call the central reset function
@@ -3624,7 +3628,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               children: [
                 ShadButton(
                   enabled: !(isModelLoading || isGenerating),
-                  onPressed: () {
+                  onPressed: () async {
                     if (_processor == null) {
                       // Show error if no model is loaded
                       _handleLoadingError(
@@ -3741,6 +3745,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                       ..reset()
                       ..start();
                     _stepsPerSecond = null;
+                    await GenerationKeepAlive.start();
                     _processor!.generateImage(
                       prompt: prompt,
                       negativePrompt: negativePrompt,
