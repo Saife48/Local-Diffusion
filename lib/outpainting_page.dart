@@ -6,6 +6,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
 import 'setting_help.dart';
+import 'generation_keep_alive.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -206,6 +207,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
 
   @override
   void dispose() {
+    unawaited(GenerationKeepAlive.stop());
     _errorMessageTimer?.cancel();
     // _modelErrorTimer?.cancel(); // Removed
     _loadingErrorTimer?.cancel(); // Cancel the general loading error timer
@@ -435,6 +437,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
       final String? generationTime = result['generationTime']; // Extract time
 
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await GenerationKeepAlive.stop();
 
       setState(() {
         isGenerating = false;
@@ -473,6 +476,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
   // --- Copied Error Handling Logic from img2img_page.dart ---
   // New method to handle loading errors centrally
   void _handleLoadingError(String errorType, String errorMessage) {
+    unawaited(GenerationKeepAlive.stop());
     _loadingErrorTimer?.cancel(); // Cancel previous timer if any
 
     // Call the central reset function
@@ -3478,7 +3482,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
               children: [
                 ShadButton(
                   enabled: !(isModelLoading || isGenerating),
-                  onPressed: () {
+                  onPressed: () async {
                     // --- Pre-generation Checks ---
                     if (_processor == null) {
                       _handleLoadingError(
@@ -3695,6 +3699,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                     }
                     // --- End Skip Layers Formatting ---
 
+                    await GenerationKeepAlive.start();
                     _processor!.generateImg2Img(
                       // Input Image (NOW THE PADDED VERSION)
                       inputImageData:
