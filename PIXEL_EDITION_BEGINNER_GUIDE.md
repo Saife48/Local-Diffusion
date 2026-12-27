@@ -77,12 +77,32 @@ The current cloud build uses the Gradle debug signing configuration for its rele
 
 ## Current limitations
 
+- Cloud backup is not part of V1.3.0 yet. Do not expect automatic uploads or cloud sign-in in this build; the current candidate is MEGA, pending a real SDK integration and security testing.
+
 - The monitor is best-effort and read-only. KernelSU access can expose more values, but individual files may still be restricted.
 - Mali GPU utilization is not currently measured. A frequency reading does not prove GPU acceleration is being used by inference.
 - Background generation uses a foreground service and partial wake lock, but is not immune to force-stop, process termination, severe memory pressure or system restrictions.
 - Generation may heat the phone and drain battery while the screen is off; the wake lock is active only during generation and has a failsafe timeout.
 - No Tensor G2-specific native engine rebuild or Vulkan optimization has been performed yet. The repository currently contains prebuilt ARM64 native libraries rather than the native engine's C++ source/build tree.
 - Root telemetry and screen-off generation need on-device validation.
+
+
+## Generation History (V1.3.0)
+
+Tap the **history/clock icon** in the top bar of any generation screen to open **Generation History**.
+
+- **Save a local history copy** is on by default. Turn it off to stop making extra local copies; the existing save-to-gallery behavior is unchanged.
+- Pixel Edition keeps up to 30 history images, with prompt, mode, sampler, seed, size and date/time details. Older entries are automatically removed when the limit is exceeded.
+- Tap an entry to view it full-screen and zoom. Use the delete icon to remove one item or the top-right clear button to remove all history copies.
+- These copies are private to the app's storage. They are not uploaded to a cloud service. Clearing app data or uninstalling Pixel Edition removes them.
+
+## Preview visibility (V1.3.0)
+
+After generation, use the labelled **Hide image preview / Show image preview** button beneath the progress area. The control stays visible while the image is hidden. Hiding a preview only collapses it; it does not delete the generated result or stop the existing gallery save. This control is available in all six generation modes.
+
+## Version labels
+
+The release label is now **V1.3.0**. Future releases follow V1.4.0, V1.5.0, and so on. The Android build counter remains an internal number needed for app updates; it is not added to APK filenames or the visible release label.
 
 ## Inline explanations for settings
 
