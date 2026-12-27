@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          (cd android/app/src/main && zip -qr "${GITHUB_WORKSPACE}/dist/MEGA-SDK-Android-ARM64-v10.23.0.zip" mega-sdk assets/licenses/MEGA-SDK-LICENSE.txt)
+          (cd android/app/src/main && zip -qr "${GITHUB_WORKSPACE}/dist/MEGA-SDK-Android-ARM64-v10.23.0.zip" mega-sdk)
           unzip -t dist/MEGA-SDK-Android-ARM64-v10.23.0.zip
 
       - name: Upload SDK proof artifact
