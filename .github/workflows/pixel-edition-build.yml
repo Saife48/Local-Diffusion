@@ -74,7 +74,7 @@ jobs:
 
           cat > dist/INSTALL.txt <<EOF
           Local Diffusion Pixel Edition
-          Version: ${APP_VERSION}+${BUILD_NUMBER}
+          Version: ${APP_VERSION_LABEL}
           Architecture: Android ARM64
 
           1. Extract this artifact ZIP.
