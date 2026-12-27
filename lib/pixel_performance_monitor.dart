@@ -21,6 +21,9 @@ class PixelPerformanceMonitor extends StatefulWidget {
 class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
   Timer? _timer;
   bool _reading = false;
+  bool _useRootTelemetry = false;
+  String _rootStatus = 'Root readings are off';
+  Map<String, String> _rootFiles = {};
   PixelPerformanceSnapshot? _snapshot;
   Map<String, List<int>> _previousCpu = {};
 
@@ -45,12 +48,97 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
     }
   }
 
+  Future<String?> _readWithRoot(
+      String path, Map<String, String> rootFiles) async {
+    return await _read(path) ?? rootFiles[path];
+  }
+
+  Future<Map<String, String>> _readRootFiles() async {
+    const script = r'''
+read_one() {
+  file="$1"
+  [ -f "$file" ] || return
+  printf '__PE_FILE__%s\n' "$file"
+  cat "$file" 2>/dev/null
+  printf '\n__PE_END__\n'
+}
+for file in /proc/meminfo /proc/swaps \
+  /sys/block/zram*/disksize /sys/block/zram*/mm_stat \
+  /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq \
+  /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq \
+  /sys/class/devfreq/*/name /sys/class/devfreq/*/cur_freq \
+  /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp
+do
+  read_one "$file"
+done
+''';
+
+    try {
+      final result = await Process.run('su', ['-c', script])
+          .timeout(const Duration(seconds: 15));
+      if (result.exitCode != 0) {
+        _rootStatus = 'Root command denied or unavailable (exit ' +
+            result.exitCode.toString() + ')';
+        return {};
+      }
+
+      final output = result.stdout.toString();
+      final parsed = <String, String>{};
+      String? currentPath;
+      final buffer = StringBuffer();
+
+      void saveCurrent() {
+        if (currentPath != null) {
+          parsed[currentPath!] = buffer.toString().trim();
+        }
+        currentPath = null;
+        buffer.clear();
+      }
+
+      for (final line in output.split('\n')) {
+        if (line.startsWith('__PE_FILE__')) {
+          saveCurrent();
+          currentPath = line.substring('__PE_FILE__'.length).trim();
+        } else if (line.trim() == '__PE_END__') {
+          saveCurrent();
+        } else if (currentPath != null) {
+          buffer.writeln(line);
+        }
+      }
+      saveCurrent();
+
+      final zramCount = parsed.keys
+          .where((key) => key.contains('/sys/block/zram') && key.endsWith('/mm_stat'))
+          .length;
+      _rootStatus = parsed.isEmpty
+          ? 'su ran, but no protected telemetry files were readable'
+          : 'Root granted • ' + parsed.length.toString() +
+              ' readings • ' + zramCount.toString() + ' zRAM device(s)';
+      return parsed;
+    } on ProcessException catch (error) {
+      _rootStatus = 'KernelSU su was not found: ' + error.message;
+      return {};
+    } on TimeoutException {
+      _rootStatus = 'Root request timed out. Approve Local Diffusion in KernelSU.';
+      return {};
+    } catch (error) {
+      _rootStatus = 'Root telemetry failed: ' + error.toString();
+      return {};
+    }
+  }
+
   Future<void> _refresh() async {
     if (_reading) return;
     _reading = true;
     try {
-      final mem = _parseMem(await _read('/proc/meminfo') ?? '');
-      final cpuCounters = _parseCpu(await _read('/proc/stat') ?? '');
+      final rootFiles =
+          _useRootTelemetry ? await _readRootFiles() : <String, String>{};
+      _rootFiles = rootFiles;
+
+      final mem = _parseMem(
+          await _readWithRoot('/proc/meminfo', rootFiles) ?? '');
+      final cpuCounters = _parseCpu(
+          await _readWithRoot('/proc/stat', rootFiles) ?? '');
       final cpu = <String, double>{};
       for (final entry in cpuCounters.entries) {
         final old = _previousCpu[entry.key];
@@ -78,10 +166,20 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
       }
       _previousCpu = cpuCounters;
 
-      final swap = _parseSwap(await _read('/proc/swaps') ?? '');
+      final swap = _parseSwap(
+          await _readWithRoot('/proc/swaps', rootFiles) ?? '');
+
+      final zramDiskPaths = rootFiles.keys
+          .where((key) =>
+              key.contains('/sys/block/zram') && key.endsWith('/disksize'))
+          .toList();
+      final zramDiskPath = zramDiskPaths.isNotEmpty
+          ? zramDiskPaths.first
+          : '/sys/block/zram0/disksize';
+      final zramStatsPath = zramDiskPath.replaceFirst('/disksize', '/mm_stat');
       final zramDisk = int.tryParse(
-          (await _read('/sys/block/zram0/disksize') ?? '').trim());
-      final zramValues = (await _read('/sys/block/zram0/mm_stat') ?? '')
+          (await _readWithRoot(zramDiskPath, rootFiles) ?? '').trim());
+      final zramValues = (await _readWithRoot(zramStatsPath, rootFiles) ?? '')
           .trim()
           .split(RegExp(r'\s+'))
           .map(int.tryParse)
@@ -90,9 +188,9 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
       final zramCompressed = zramValues.length > 1 ? zramValues[1] : null;
       final zramMemory = zramValues.length > 2 ? zramValues[2] : null;
 
-      final frequencies = await _readCpuFrequencies();
-      final gpuFrequency = await _readGpuFrequency();
-      final thermals = await _readThermals();
+      final frequencies = await _readCpuFrequencies(rootFiles);
+      final gpuFrequency = await _readGpuFrequency(rootFiles);
+      final thermals = await _readThermals(rootFiles);
 
       if (!mounted) return;
       setState(() {
@@ -153,54 +251,88 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
     return total == 0 ? (null, null) : (total, used);
   }
 
-  Future<Map<String, double>> _readCpuFrequencies() async {
+  Future<Map<String, double>> _readCpuFrequencies(
+      Map<String, String> rootFiles) async {
     final result = <String, double>{};
-    final count = Platform.numberOfProcessors > 16 ? 16 : Platform.numberOfProcessors;
+    final count =
+        Platform.numberOfProcessors > 16 ? 16 : Platform.numberOfProcessors;
     for (var i = 0; i < count; i++) {
-      var raw = await _read('/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq');
-      raw ??= await _read('/sys/devices/system/cpu/cpufreq/policy$i/scaling_cur_freq');
+      var raw = await _readWithRoot(
+          '/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq', rootFiles);
+      raw ??= await _readWithRoot(
+          '/sys/devices/system/cpu/cpufreq/policy$i/scaling_cur_freq',
+          rootFiles);
       final khz = int.tryParse((raw ?? '').trim());
       if (khz != null && khz > 0) result['cpu$i'] = khz / 1000.0;
     }
     return result;
   }
 
-  Future<double?> _readGpuFrequency() async {
+  Future<double?> _readGpuFrequency(
+      Map<String, String> rootFiles) async {
+    final devicePaths = <String>{};
     try {
       final dir = Directory('/sys/class/devfreq');
-      if (!await dir.exists()) return null;
-      await for (final item in dir.list(followLinks: true)) {
-        if (item is! Directory) continue;
-        final node = item.path.split('/').last.toLowerCase();
-        final name = (await _read('${item.path}/name') ?? '').toLowerCase();
-        if (!node.contains('mali') && !name.contains('mali')) continue;
-        final hz = int.tryParse((await _read('${item.path}/cur_freq') ?? '').trim());
-        if (hz != null && hz > 0) return hz / 1000000.0;
+      if (await dir.exists()) {
+        await for (final item in dir.list(followLinks: true)) {
+          if (item is Directory) devicePaths.add(item.path);
+        }
       }
     } catch (_) {
-      // Mali devfreq can be restricted by Android.
+      // Directory enumeration may also be restricted.
+    }
+    for (final key in rootFiles.keys) {
+      if (key.startsWith('/sys/class/devfreq/') && key.endsWith('/name')) {
+        devicePaths.add(key.substring(0, key.length - '/name'.length));
+      }
+    }
+    for (final devicePath in devicePaths) {
+      final node = devicePath.split('/').last.toLowerCase();
+      final name = (await _readWithRoot(devicePath + '/name', rootFiles) ?? '')
+          .toLowerCase();
+      if (!node.contains('mali') && !name.contains('mali')) continue;
+      final hz = int.tryParse(
+          (await _readWithRoot(devicePath + '/cur_freq', rootFiles) ?? '').trim());
+      if (hz != null && hz > 0) return hz / 1000000.0;
     }
     return null;
   }
 
-  Future<List<ThermalReading>> _readThermals() async {
+  Future<List<ThermalReading>> _readThermals(
+      Map<String, String> rootFiles) async {
     final result = <ThermalReading>[];
+    final zones = <String>{};
     try {
       final dir = Directory('/sys/class/thermal');
-      if (!await dir.exists()) return result;
-      await for (final item in dir.list(followLinks: true)) {
-        if (item is! Directory ||
-            !item.path.split('/').last.startsWith('thermal_zone')) continue;
-        final name = (await _read('${item.path}/type') ?? 'Thermal sensor').trim();
-        final raw = int.tryParse((await _read('${item.path}/temp') ?? '').trim());
-        if (raw == null || raw <= 0) continue;
-        final celsius = raw >= 1000 ? raw / 1000.0 : raw.toDouble();
-        if (celsius > 0 && celsius <= 130) {
-          result.add(ThermalReading(name, celsius));
+      if (await dir.exists()) {
+        await for (final item in dir.list(followLinks: true)) {
+          if (item is Directory &&
+              item.path.split('/').last.startsWith('thermal_zone')) {
+            zones.add(item.path);
+          }
         }
       }
     } catch (_) {
-      // Thermal zones can be hidden by SELinux.
+      // Thermal zone enumeration may be restricted.
+    }
+    for (final key in rootFiles.keys) {
+      if (key.startsWith('/sys/class/thermal/thermal_zone') &&
+          (key.endsWith('/type') || key.endsWith('/temp'))) {
+        zones.add(key.substring(0, key.lastIndexOf('/')));
+      }
+    }
+
+    for (final zone in zones) {
+      final name = (await _readWithRoot(zone + '/type', rootFiles) ??
+              'Thermal sensor')
+          .trim();
+      final raw = int.tryParse(
+          (await _readWithRoot(zone + '/temp', rootFiles) ?? '').trim());
+      if (raw == null || raw <= 0) continue;
+      final celsius = raw >= 1000 ? raw / 1000.0 : raw.toDouble();
+      if (celsius > 0 && celsius <= 130) {
+        result.add(ThermalReading(name, celsius));
+      }
     }
     result.sort((a, b) => b.celsius.compareTo(a.celsius));
     return result.take(6).toList();
@@ -285,6 +417,32 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
             : 'RAM ${_kb(available)} available • CPU ${_percent(cpuTotal)}'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         children: [
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Use KernelSU root for hidden readings'),
+            subtitle: Text(_rootStatus),
+            value: _useRootTelemetry,
+            onChanged: (enabled) async {
+              setState(() {
+                _useRootTelemetry = enabled;
+                _rootStatus = enabled
+                    ? 'Requesting root access… approve Local Diffusion in KernelSU'
+                    : 'Root readings are off';
+                _rootFiles = {};
+              });
+              await _refresh();
+            },
+          ),
+          if (_useRootTelemetry)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Root is used only to read protected telemetry files. '
+                'No CPU, GPU, zRAM or kernel settings are changed.',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
           if (s == null)
             const Padding(
                 padding: EdgeInsets.all(12),
