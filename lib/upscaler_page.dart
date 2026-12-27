@@ -164,7 +164,7 @@ class _UpscalerPageState extends State<UpscalerPage> {
 
     _processor = UpscalerProcessor(
       modelPath: selectedModel,
-      nThreads: PixelEditionPreferences.instance.effectiveCpuThreads,
+      nThreads: PixelEditionPreferences.instance.effectiveCpuThreadsForModel(selectedModel),
       wtype: SDType.NONE,
     );
 

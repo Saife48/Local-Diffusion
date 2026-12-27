@@ -181,6 +181,8 @@ class PixelSettingsPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 22),
+              const _ModelCpuProfiles(),
+              const SizedBox(height: 22),
               _sectionTitle(context, 'Compute backend'),
               Card(
                 child: Padding(
@@ -230,6 +232,141 @@ class PixelSettingsPage extends StatelessWidget {
         title,
         style: ShadTheme.of(context).textTheme.h3,
       ),
+    );
+  }
+}
+
+
+class _ModelCpuProfiles extends StatefulWidget {
+  const _ModelCpuProfiles();
+
+  @override
+  State<_ModelCpuProfiles> createState() => _ModelCpuProfilesState();
+}
+
+class _ModelCpuProfilesState extends State<_ModelCpuProfiles> {
+  final TextEditingController _modelNameController = TextEditingController();
+  int _selectedThreads = 4;
+
+  @override
+  void dispose() {
+    _modelNameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveProfile() async {
+    final name = _modelNameController.text.trim();
+    if (name.isEmpty) return;
+    final preferences = PixelEditionPreferences.instance;
+    await preferences.setModelThreadOverride(name, _selectedThreads);
+    if (!mounted) return;
+    _modelNameController.clear();
+    FocusScope.of(context).unfocus();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('CPU profile saved for ${preferences.modelProfileKey(name)}')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preferences = PixelEditionPreferences.instance;
+    return AnimatedBuilder(
+      animation: preferences,
+      builder: (context, _) {
+        final maxThreads = preferences.detectedCpuCores;
+        final selected = _selectedThreads.clamp(1, maxThreads).toInt();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Per-model CPU profiles',
+              style: ShadTheme.of(context).textTheme.h3,
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Set a separate inference worker count for a particular model. '
+                      'The exact filename is matched without regard to letter case. '
+                      'Models without an override use the global CPU profile above.',
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _modelNameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Model filename',
+                        hintText: 'example-model.safetensors',
+                        helperText: 'Enter the exact model filename, including its extension.',
+                        border: OutlineInputBorder(),
+                      ),
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _saveProfile(),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<int>(
+                      value: selected,
+                      decoration: const InputDecoration(
+                        labelText: 'Inference workers',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: List.generate(
+                        maxThreads,
+                        (index) => DropdownMenuItem(
+                          value: index + 1,
+                          child: Text('${index + 1} worker${index == 0 ? '' : 's'}'),
+                        ),
+                      ),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _selectedThreads = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _modelNameController.text.trim().isEmpty
+                            ? null
+                            : _saveProfile,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Save model profile'),
+                      ),
+                    ),
+                    const Divider(height: 24),
+                    if (preferences.modelThreadOverrides.isEmpty)
+                      const Text('No model-specific CPU profiles saved yet.')
+                    else
+                      ...preferences.modelThreadOverrides.entries.map(
+                        (entry) => ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            entry.key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${entry.value} inference workers',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Remove model profile',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                preferences.removeModelThreadOverride(entry.key),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

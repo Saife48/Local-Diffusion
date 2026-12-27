@@ -1298,6 +1298,16 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
 
                     if (selectedModel != null) {
                       setState(() => loadingText = 'Loading Model...');
+                      final preferences = PixelEditionPreferences.instance;
+                      final savedModelThreads =
+                          preferences.modelThreadOverrideFor(selectedModel);
+                      final globalProfileThreads =
+                          preferences.effectiveCpuThreads;
+                      final userSelectedManualThreads =
+                          selectedCpuThreads != globalProfileThreads;
+                      final selectedThreads = userSelectedManualThreads
+                          ? selectedCpuThreads
+                          : (savedModelThreads ?? selectedCpuThreads);
                       _initializeProcessor(
                         selectedModel,
                         useFlashAttention,
@@ -1309,7 +1319,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                           (s) => s.displayName == selectedSchedule,
                           orElse: () => Schedule.DISCRETE,
                         ),
-                        selectedCpuThreads,
+                        selectedThreads,
                       );
                     }
                   }

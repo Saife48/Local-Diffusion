@@ -176,7 +176,7 @@ class Img2ImgProcessor {
     required this.isDiffusionModelType, // Added parameter
     int? cpuThreads,
   }) : cpuThreads = cpuThreads ??
-            PixelEditionPreferences.instance.effectiveCpuThreads {
+            PixelEditionPreferences.instance.effectiveCpuThreadsForModel(modelPath) {
     _initializeIsolate();
   }
 

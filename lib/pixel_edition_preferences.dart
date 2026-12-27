@@ -33,6 +33,7 @@ class PixelEditionPreferences extends ChangeNotifier {
   String _accentKey = 'blue';
   bool _amoledBlack = false;
   String _performanceProfile = 'balanced';
+  final Map<String, int> _modelThreadOverrides = {};
   bool _loaded = false;
 
   String get themeModeKey => _themeModeKey;
@@ -40,6 +41,46 @@ class PixelEditionPreferences extends ChangeNotifier {
   bool get amoledBlack => _amoledBlack;
   String get performanceProfile => _performanceProfile;
   bool get isLoaded => _loaded;
+  Map<String, int> get modelThreadOverrides =>
+      Map<String, int>.unmodifiable(_modelThreadOverrides);
+
+  /// Model profiles are matched by filename, case-insensitively. A full path
+  /// can be passed by processors; users only need to enter the model filename.
+  String modelProfileKey(String modelPathOrName) {
+    final parts = modelPathOrName.trim().split(RegExp(r'[/\\\\]'));
+    return parts.isEmpty ? '' : parts.last.trim().toLowerCase();
+  }
+
+  int? modelThreadOverrideFor(String? modelPathOrName) {
+    if (modelPathOrName == null || modelPathOrName.trim().isEmpty) return null;
+    final key = modelProfileKey(modelPathOrName);
+    return _modelThreadOverrides[key];
+  }
+
+  int effectiveCpuThreadsForModel(String? modelPathOrName) {
+    final detected = detectedCpuCores;
+    final override = modelThreadOverrideFor(modelPathOrName);
+    if (override != null) return override.clamp(1, detected).toInt();
+    return effectiveCpuThreads;
+  }
+
+  Future<void> setModelThreadOverride(
+    String modelPathOrName,
+    int threads,
+  ) async {
+    final key = modelProfileKey(modelPathOrName);
+    if (key.isEmpty) return;
+    _modelThreadOverrides[key] = threads.clamp(1, detectedCpuCores).toInt();
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> removeModelThreadOverride(String modelPathOrName) async {
+    final key = modelProfileKey(modelPathOrName);
+    if (_modelThreadOverrides.remove(key) == null) return;
+    notifyListeners();
+    await _save();
+  }
 
   ThemeMode get themeMode {
     switch (_themeModeKey) {
@@ -118,6 +159,17 @@ class PixelEditionPreferences extends ChangeNotifier {
             _performanceProfile = profile;
           }
           _amoledBlack = decoded['amoledBlack'] == true;
+          final rawModelOverrides = decoded['modelThreadOverrides'];
+          if (rawModelOverrides is Map) {
+            for (final entry in rawModelOverrides.entries) {
+              final key = entry.key.toString().trim().toLowerCase();
+              final value = entry.value;
+              if (key.isNotEmpty && value is num && value.toInt() > 0) {
+                _modelThreadOverrides[key] =
+                    value.toInt().clamp(1, detectedCpuCores).toInt();
+              }
+            }
+          }
         }
       }
     } catch (_) {
@@ -145,6 +197,7 @@ class PixelEditionPreferences extends ChangeNotifier {
           'accent': _accentKey,
           'amoledBlack': _amoledBlack,
           'performanceProfile': _performanceProfile,
+          'modelThreadOverrides': _modelThreadOverrides,
         }),
         flush: true,
       );
