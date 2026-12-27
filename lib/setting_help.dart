@@ -18,8 +18,7 @@ class SettingHelp extends StatefulWidget {
   State<SettingHelp> createState() => _SettingHelpState();
 }
 
-class _SettingHelpState extends State<SettingHelp>
-    with TickerProviderStateMixin {
+class _SettingHelpState extends State<SettingHelp> {
   bool _expanded = false;
 
   @override
