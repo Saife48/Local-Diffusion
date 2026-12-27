@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'cloud_backup_page.dart';
 import 'dart:typed_data';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
@@ -1231,6 +1232,19 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
         backgroundColor: theme.colorScheme.background,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'MEGA cloud backup',
+            icon: const Icon(Icons.cloud_upload_outlined),
+            onPressed: (isGenerating || isModelLoading)
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CloudBackupPage(),
+                      ),
+                    );
+                  },
+          ),
           IconButton(
             tooltip: 'Generation history',
             icon: const Icon(Icons.history),
