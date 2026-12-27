@@ -336,6 +336,9 @@ object MegaCloudBackupManager {
     }
 
     suspend fun ensureSession(context: Context): Boolean {
+        // WorkManager may start in a fresh process after Android has killed the UI.
+        // Recreate the SDK client and restore the encrypted session in that case.
+        initialize(context)
         if (signedIn) return true
         val deferred = CompletableDeferred<Boolean>()
         restoreSession(context) { result ->
