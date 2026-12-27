@@ -7,6 +7,8 @@ on:
     paths:
       - "**/*.dart"
       - "android/**"
+      - "scripts/**"
+      - ".github/workflows/pixel-edition-mega-sdk.yml"
       - "pubspec.yaml"
       - "pubspec.lock"
       - ".github/workflows/pixel-edition-build.yml"
@@ -17,19 +19,59 @@ permissions:
 
 concurrency:
   group: pixel-edition-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-android-arm64:
     name: Build Android ARM64 APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
 
     steps:
       - name: Check out source
         uses: actions/checkout@v6
 
-      - name: Set up Java
+      # The native MEGA SDK is compiled separately from the Flutter app and
+      # cached as ARM64-only source bindings plus libmega.so.
+      - name: Restore pinned MEGA Android SDK
+        id: mega-cache
+        uses: actions/cache@v4
+        with:
+          path: android/app/src/main/mega-sdk
+          key: mega-sdk-v10.23.0-arm64-ndk27.1.12297006-v1
+
+      - name: Set up Java for MEGA SDK
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install MEGA native build tools
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential make autoconf autoconf-archive automake libtool libtool-bin pkg-config swig wget curl unzip zip
+
+      - name: Set up Android SDK and NDK for MEGA
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.1.12297006 cmake;3.31.1"
+
+      - name: Build official MEGA SDK for ARM64
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        env:
+          MEGA_SDK_DIR: ${{ runner.temp }}/mega-sdk-v10.23.0
+          VCPKG_ROOT: ${{ runner.temp }}/vcpkg
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          export ANDROID_SDK_ROOT="${ANDROID_HOME}"
+          export NDK_ROOT="${ANDROID_HOME}/ndk/27.1.12297006"
+          export ANDROID_NDK_HOME="${NDK_ROOT}"
+          bash scripts/build_mega_android_sdk.sh
+
+      - name: Set up Java for Flutter Android build
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -52,6 +94,8 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK for 64-bit Android
+        env:
+          MEGA_APP_KEY: ${{ secrets.MEGA_APP_KEY }}
         run: flutter build apk --release --target-platform android-arm64
 
       - name: Package and verify versioned APK
