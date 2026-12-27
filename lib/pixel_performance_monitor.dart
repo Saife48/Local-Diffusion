@@ -24,6 +24,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
   bool _useRootTelemetry = false;
   String _rootStatus = 'Root readings are off';
   Map<String, String> _rootFiles = {};
+  DateTime? _lastRootReadAt;
   PixelPerformanceSnapshot? _snapshot;
   Map<String, List<int>> _previousCpu = {};
 
@@ -54,6 +55,13 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
   }
 
   Future<Map<String, String>> _readRootFiles() async {
+    final lastRead = _lastRootReadAt;
+    if (lastRead != null &&
+        DateTime.now().difference(lastRead) < const Duration(seconds: 5)) {
+      return _rootFiles;
+    }
+    _lastRootReadAt = DateTime.now();
+
     const script = r'''
 read_one() {
   file="$1"
@@ -430,6 +438,7 @@ done
                     ? 'Requesting root access… approve Local Diffusion in KernelSU'
                     : 'Root readings are off';
                 _rootFiles = {};
+                _lastRootReadAt = null;
               });
               await _refresh();
             },
