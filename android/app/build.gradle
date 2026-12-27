@@ -22,6 +22,39 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+def pixelSigningEnv = [
+    keyStoreBase64: (System.getenv("PIXEL_EDITION_KEYSTORE_BASE64") ?: "").replaceAll("\\s", ""),
+    storePassword: System.getenv("PIXEL_EDITION_STORE_PASSWORD") ?: "",
+    keyAlias: System.getenv("PIXEL_EDITION_KEY_ALIAS") ?: "",
+    keyPassword: System.getenv("PIXEL_EDITION_KEY_PASSWORD") ?: ""
+]
+def pixelSigningReady = pixelSigningEnv.values().every { !it.isBlank() }
+def pixelReleaseRequested = gradle.startParameter.taskNames.any {
+    it.toLowerCase(Locale.ROOT).contains("release")
+}
+
+if (pixelReleaseRequested && !pixelSigningReady) {
+    throw new GradleException(
+        "Pixel Edition release signing is not configured. Add PIXEL_EDITION_KEYSTORE_BASE64, " +
+        "PIXEL_EDITION_STORE_PASSWORD, PIXEL_EDITION_KEY_ALIAS and PIXEL_EDITION_KEY_PASSWORD " +
+        "to the build environment. Do not use the temporary Android debug key for releases."
+    )
+}
+
+File pixelReleaseKeystore = new File(rootProject.buildDir, "pixel-edition-release-v1.jks")
+if (pixelSigningReady) {
+    try {
+        pixelReleaseKeystore.parentFile.mkdirs()
+        byte[] keyStoreBytes = java.util.Base64.getMimeDecoder().decode(pixelSigningEnv.keyStoreBase64)
+        if (keyStoreBytes.length == 0) {
+            throw new IllegalArgumentException("The decoded keystore is empty.")
+        }
+        pixelReleaseKeystore.bytes = keyStoreBytes
+    } catch (Exception error) {
+        throw new GradleException("PIXEL_EDITION_KEYSTORE_BASE64 is not a valid encoded JKS keystore.", error)
+    }
+}
+
 android {
     namespace "com.example.local_diffusion"
     compileSdkVersion flutter.compileSdkVersion
@@ -54,11 +87,23 @@ android {
         manifestPlaceholders = [megaAppKey: (System.getenv("MEGA_APP_KEY") ?: "")]
     }
 
+    signingConfigs {
+        if (pixelSigningReady) {
+            pixelEditionRelease {
+                storeFile pixelReleaseKeystore
+                storeType "JKS"
+                storePassword pixelSigningEnv.storePassword
+                keyAlias pixelSigningEnv.keyAlias
+                keyPassword pixelSigningEnv.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.debug
+            // Release APKs must always use the same private signing key so Android
+            // accepts future builds as in-place updates.
+            signingConfig signingConfigs.pixelEditionRelease
         }
     }
 }
