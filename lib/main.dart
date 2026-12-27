@@ -314,6 +314,182 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
     });
   }
 
+  String _currentModelName() {
+    final modelPath = _processor?.modelPath;
+    if (modelPath == null || modelPath.isEmpty) return 'No model loaded';
+    return modelPath.split(Platform.pathSeparator).last;
+  }
+
+  void _showPresetNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<void> _saveGenerationPreset() async {
+    if (isGenerating || isModelLoading) return;
+
+    final nameController = TextEditingController();
+    final presetName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Save generation preset'),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Preset name',
+            hintText: 'e.g. Realistic portrait',
+          ),
+          onSubmitted: (value) =>
+              Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(nameController.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+
+    if (!mounted || presetName == null || presetName.trim().isEmpty) return;
+
+    final preset = GenerationPreset(
+      name: presetName.trim(),
+      modelName: _currentModelName(),
+      createdAt: DateTime.now(),
+      settings: {
+        'samplingMethod': samplingMethod,
+        'cfg': cfg,
+        'steps': steps,
+        'width': width,
+        'height': height,
+        'seed': seed,
+        'eta': eta,
+        'guidance': guidance,
+        'slgScale': slgScale,
+        'skipLayersText': skipLayersText,
+        'skipLayerStart': skipLayerStart,
+        'skipLayerEnd': skipLayerEnd,
+        'clipSkip': clipSkip,
+        'controlStrength': controlStrength,
+      },
+    );
+
+    try {
+      await _presetStore.save(preset);
+      _showPresetNotice('Preset "\${preset.name}" saved.');
+    } catch (error) {
+      _showPresetNotice('Could not save preset: $error');
+    }
+  }
+
+  Future<void> _loadGenerationPreset() async {
+    if (isGenerating || isModelLoading) return;
+
+    try {
+      final presets = await _presetStore.loadAll();
+      if (!mounted) return;
+      if (presets.isEmpty) {
+        _showPresetNotice('No saved presets yet. Save one first.');
+        return;
+      }
+
+      final selectedPreset = await showDialog<GenerationPreset>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Load generation preset'),
+          content: SizedBox(
+            width: 360,
+            height: 340,
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: presets.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final preset = presets[index];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(preset.name),
+                  subtitle: Text(
+                    preset.modelName.isEmpty
+                        ? 'Model not recorded'
+                        : 'Saved with \${preset.modelName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () =>
+                      Navigator.of(dialogContext).pop(preset),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || selectedPreset == null) return;
+
+      final values = selectedPreset.settings;
+      double readDouble(String key, double fallback) =>
+          (values[key] as num?)?.toDouble() ?? fallback;
+      int readInt(String key, int fallback) =>
+          (values[key] as num?)?.toInt() ?? fallback;
+      String readString(String key, String fallback) =>
+          values[key] is String ? values[key] as String : fallback;
+
+      setState(() {
+        samplingMethod =
+            readString('samplingMethod', samplingMethod);
+        cfg = readDouble('cfg', cfg);
+        steps = readInt('steps', steps);
+        width = readInt('width', width);
+        height = readInt('height', height);
+        seed = readString('seed', seed);
+        eta = readDouble('eta', eta);
+        guidance = readDouble('guidance', guidance);
+        slgScale = readDouble('slgScale', slgScale);
+        skipLayersText = readString('skipLayersText', skipLayersText);
+        _skipLayersController.text = skipLayersText;
+        skipLayerStart = readDouble('skipLayerStart', skipLayerStart);
+        skipLayerEnd = readDouble('skipLayerEnd', skipLayerEnd);
+        clipSkip = readDouble('clipSkip', clipSkip);
+        controlStrength = readDouble('controlStrength', controlStrength);
+      });
+
+      final currentModel = _currentModelName();
+      if (selectedPreset.modelName.isNotEmpty &&
+          selectedPreset.modelName != 'No model loaded' &&
+          currentModel != selectedPreset.modelName) {
+        _showPresetNotice(
+          'Preset loaded. It was saved with \${selectedPreset.modelName}; '
+          'your current model is $currentModel. The model was not changed.',
+        );
+      } else {
+        _showPresetNotice('Preset "\${selectedPreset.name}" loaded.');
+      }
+    } catch (error) {
+      _showPresetNotice('Could not load presets: $error');
+    }
+  }
+
   // Path variables
   String? _taesdPath;
   String? _loraPath;
