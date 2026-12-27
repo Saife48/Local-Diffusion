@@ -763,105 +763,106 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
           description: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Text('Quantization Type:'),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ShadSelect<String>(
-                      placeholder: Text(selectedQuantization),
-                      onChanged: (value) => setState(
-                          () => selectedQuantization = value ?? 'NONE'),
-                      options: quantizationOptions
-                          .map((type) => ShadOption(
-                                value: type,
-                                child: Text(type),
-                              ))
-                          .toList(),
-                      selectedOptionBuilder: (context, value) => Text(value),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Text('Schedule:'),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ShadSelect<String>(
-                      placeholder: Text(selectedSchedule),
-                      onChanged: (value) =>
-                          setState(() => selectedSchedule = value ?? 'DEFAULT'),
-                      options: scheduleOptions
-                          .map((schedule) => ShadOption(
-                                value: schedule,
-                                child: Text(schedule),
-                              ))
-                          .toList(),
-                      selectedOptionBuilder: (context, value) => Text(value),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Text('CPU Threads:'),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ShadSelect<int>(
-                      placeholder: Text(selectedCpuThreads == 0
-                          ? 'Auto (original default)'
-                          : '$selectedCpuThreads threads'),
-                      onChanged: (value) => setState(
-                          () => selectedCpuThreads = value ?? 0),
-                      options: [
-                        const ShadOption(
-                          value: 0,
-                          child: Text('Auto (original default)'),
-                        ),
-                        ...List.generate(
-                          _cores > 0 ? _cores : 8,
-                          (index) => ShadOption(
-                            value: index + 1,
-                            child: Text('${index + 1} threads'),
-                          ),
-                        ),
-                      ],
-                      selectedOptionBuilder: (context, value) => Text(
-                        value == 0 ? 'Auto' : '$value threads',
+              SettingHelp(
+                message: 'Quantization reduces model weight precision to save RAM and memory bandwidth. Smaller formats can load more easily, but may reduce image quality. NONE keeps the original precision when supported.',
+                child: Row(
+                  children: [
+                    const Text('Quantization Type:'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ShadSelect<String>(
+                        placeholder: Text(selectedQuantization),
+                        onChanged: (value) => setState(
+                            () => selectedQuantization = value ?? 'NONE'),
+                        options: quantizationOptions
+                            .map((type) => ShadOption(value: type, child: Text(type)))
+                            .toList(),
+                        selectedOptionBuilder: (context, value) => Text(value),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Auto keeps the original native thread setting. Manual values change thread count only; Android still schedules threads across CPU cores.',
-                style: TextStyle(fontSize: 11),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
-              ShadSwitch(
-                value: useFlashAttention,
-                onChanged: (v) {
-                  // Check backend and desired state
-                  if (_selectedBackend != 'CPU' && v) {
-                    // Trying to enable on non-CPU backend
-                    setState(() {
-                      flashAttentionError =
-                          'Flash Attention is supported only on CPU';
-                      // Do NOT set useFlashAttention = true
-                    });
-                  } else {
-                    // Either CPU backend or turning the switch off
-                    setState(() {
-                      useFlashAttention = v;
-                      flashAttentionError = null; // Clear error if any
-                    });
-                  }
-                },
-                label: const Text('Use Flash Attention'),
+              SettingHelp(
+                message: 'The noise schedule controls how noise levels are distributed across sampling. DEFAULT is the safest starting point; alternative schedules are sampler/model dependent and may change output or compatibility.',
+                child: Row(
+                  children: [
+                    const Text('Schedule:'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ShadSelect<String>(
+                        placeholder: Text(selectedSchedule),
+                        onChanged: (value) =>
+                            setState(() => selectedSchedule = value ?? 'DEFAULT'),
+                        options: scheduleOptions
+                            .map((schedule) => ShadOption(value: schedule, child: Text(schedule)))
+                            .toList(),
+                        selectedOptionBuilder: (context, value) => Text(value),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SettingHelp(
+                message: 'How many inference worker threads the native engine uses. Auto preserves the original setting. Manual values can help find a better balance, but more threads are not always faster and can increase heat or memory pressure.',
+                child: Row(
+                  children: [
+                    const Text('CPU Threads:'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ShadSelect<int>(
+                        placeholder: Text(selectedCpuThreads == 0
+                            ? 'Auto (original default)'
+                            : '$selectedCpuThreads threads'),
+                        onChanged: (value) => setState(
+                            () => selectedCpuThreads = value ?? 0),
+                        options: [
+                          const ShadOption(value: 0, child: Text('Auto (original default)')),
+                          ...List.generate(
+                            _cores > 0 ? _cores : 8,
+                            (index) => ShadOption(
+                              value: index + 1,
+                              child: Text('${index + 1} threads'),
+                            ),
+                          ),
+                        ],
+                        selectedOptionBuilder: (context, value) =>
+                            Text(value == 0 ? 'Auto' : '$value threads'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              SettingHelp(
+                message: 'This is thread count, not CPU affinity. Android still decides which actual cores run each thread; the app does not pin threads or change CPU frequencies.',
+                child: const Text(
+                  'Auto keeps the original native thread setting. Manual values change thread count only; Android still schedules threads across CPU cores.',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SettingHelp(
+                message: 'Flash Attention uses a more memory-efficient attention implementation on supported backends. In this app it is currently limited to the CPU backend. If unavailable or unstable for a model, leave it off.',
+                child: ShadSwitch(
+                  value: useFlashAttention,
+                  onChanged: (v) {
+                    if (_selectedBackend != 'CPU' && v) {
+                      setState(() {
+                        flashAttentionError =
+                            'Flash Attention is supported only on CPU';
+                      });
+                    } else {
+                      setState(() {
+                        useFlashAttention = v;
+                        flashAttentionError = null;
+                      });
+                    }
+                  },
+                  label: const Text('Use Flash Attention'),
+                ),
               ),
               // Display error message if it exists
               if (flashAttentionError != null)
