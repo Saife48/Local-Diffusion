@@ -116,7 +116,7 @@ object MegaCloudBackupManager {
         )
     }
 
-    fun setBackupEnabled(context: Context, enabled: Boolean): Boolean {
+    fun isBackupEnabled(context: Context): Boolean =\n        preferences(context).getBoolean("backup_enabled", false)\n\n    fun setBackupEnabled(context: Context, enabled: Boolean): Boolean {
         initialize(context)
         if (enabled && !signedIn && SessionVault.read(context) == null) return false
         preferences(context).edit().putBoolean("backup_enabled", enabled).apply()
@@ -256,7 +256,7 @@ object MegaCloudBackupManager {
         client.logout(requestListener { _, request, error ->
             if (request.type != MegaRequest.TYPE_LOGOUT) return@requestListener
             SessionVault.clear(context)
-            preferences(context).edit().remove("account_email").apply()
+            preferences(context).edit()\n                .remove("account_email")\n                .putBoolean("backup_enabled", false)\n                .apply()
             signedIn = false
             accountEmail = null
             lastError = if (error.errorCode == MegaError.API_OK) null
