@@ -1,3 +1,27 @@
+## Unreleased Pixel Edition development — not yet packaged
+
+These changes are committed to the `pixel-edition` branch after the V1.3.0 APK was produced. They are source changes only; they have not been compiled into an APK or device-tested yet.
+
+### Appearance and device controls
+- Added Dark, Light and Follow System theme modes.
+- Added Slate, Blue, Cyan, Violet, Emerald, Rose and Amber accent palettes, plus an optional true-black AMOLED background.
+- Added Cool & Quiet, Balanced and Max Throughput CPU worker profiles, shared across Text-to-Image, the Img2Img family and the upscaler.
+- Removed the remaining `getCores() × 2` assumptions. The app now uses the native core count as its upper bound instead of automatically doubling it.
+- Added a truthful backend status: when Vulkan or OpenCL library loading falls back to CPU, the UI reports the backend that actually loaded and surfaces the fallback error.
+- Added the Pixel Edition Settings entry to all generation-mode drawers and the upscaler.
+
+### Image-generation workflow
+- Added a sequential Text-to-Image variant queue for 1–4 images. Each image is generated and saved one at a time while reusing the loaded model. Fixed seeds increment for each variant; seed `-1` requests a new random seed per image.
+- Added local Prompt Tools to all six generation modes. Style phrases and common negative-prompt starters append to existing text; they do not overwrite it and use no network service.
+
+### Validation still required
+- These unreleased changes have not been compiled or run on the Pixel 7 Pro.
+- CPU worker profiles are unbenchmarked starting points, not proven fastest settings. They change the inference worker count only; they do not pin CPU affinity, change clocks, governors, voltage or kernel parameters.
+- The packaged Vulkan/OpenCL libraries are not proof of Mali-G710 acceleration. Same-model, same-settings device benchmarks and fallback checks are still required.
+- The repository contains prebuilt Stable Diffusion native libraries but not the underlying engine source used to rebuild their kernels. Native Tensor G2/Cortex-specific optimization therefore remains incomplete.
+- MEGA runtime login, upload, retry and restore remain unverified. The MEGA developer app key has not been configured as the `MEGA_APP_KEY` Actions secret.
+- The Android APK workflow is now manual-dispatch only, so development commits do not automatically compile release APKs.
+
 ## Android update/signing fix
 
 - Verified the signing certificates of earlier CI APKs: the V1.0.2 and V1.3.0 artifacts were signed with different temporary Android debug certificates.

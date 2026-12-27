@@ -2957,7 +2957,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               message: 'Describe things you want the model to avoid, such as unwanted objects, visual defects or styles. Negative prompts are model-dependent and may have little effect on some distilled checkpoints.',
               child: ShadInput(
                 placeholder: const Text('Negative Prompt'),
-              controller: _negativePromptController,
+                controller: _negativePromptController,
                 onChanged: (String? v) =>
                     setState(() => negativePrompt = v ?? ''),
               ),
@@ -3771,7 +3771,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                           .map(
                             (count) => ShadOption(
                               value: count,
-                              child: Text('$count image${count == 1 ? '' : 's'}'),
+                              child: Text(count == 1 ? '1 image' : '$count images'),
                             ),
                           )
                           .toList(),
