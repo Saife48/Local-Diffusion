@@ -26,6 +26,9 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - Saving a preset with the same name replaces the previous preset of that name.
 
 ### Contextual setting help
+- Advanced Clip Skip, Eta, Guidance, SLG Scale, Skip Layers and SLG timing explanations are also included in Img2Img, Inpainting, Scribble-to-Image, Outpainting and PhotoMaker.
+
+### Contextual setting help
 - Added a reusable information button beside generation and editing settings.
 - Tapping the icon expands a short explanation directly below the relevant control.
 - Added explanations across Text-to-Image, Img2Img, Inpainting, Scribble-to-Image, Outpainting and PhotoMaker for prompts, sampling, CFG, steps, resolution, seeds, strengths, mask, reference and model options.
