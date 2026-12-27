@@ -22,6 +22,7 @@ import 'outpainting_page.dart';
 import 'image_processing_utils.dart'; // Import the new utility
 import 'pixel_performance_monitor.dart';
 import 'setting_help.dart';
+import 'generation_preset_store.dart';
 
 void main() {
   // Ensure Flutter bindings are initialized
@@ -232,6 +233,7 @@ class _LoadingDotsAnimationState extends State<LoadingDotsAnimation>
 
 class _StableDiffusionAppState extends State<StableDiffusionApp>
     with SingleTickerProviderStateMixin {
+  final GenerationPresetStore _presetStore = GenerationPresetStore();
   final ScrollController _scrollController =
       ScrollController(); // Add ScrollController
   Timer? _modelErrorTimer;
