@@ -3412,10 +3412,6 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                         _loadingErrorTimer?.cancel();
                       });
                     }
-                    _generationStopwatch
-                      ..reset()
-                      ..start();
-                    _stepsPerSecond = null;
                     setState(() {
                       isGenerating = true;
                       // _modelError = ''; // Replaced by _loadingError logic
@@ -3508,6 +3504,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                     }
                     // --- End Skip Layers Formatting ---
 
+                    _generationStopwatch
+                      ..reset()
+                      ..start();
+                    _stepsPerSecond = null;
                     _processor!.generateImage(
                       prompt: prompt,
                       negativePrompt: negativePrompt,
