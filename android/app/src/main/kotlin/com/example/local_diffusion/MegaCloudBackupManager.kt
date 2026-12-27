@@ -104,7 +104,7 @@ object MegaCloudBackupManager {
             "configured" to configured,
             "signedIn" to signedIn,
             "restoringSession" to restoring,
-            "email" to accountEmail ?: prefs.getString("account_email", null),
+            "email" to (accountEmail ?: prefs.getString("account_email", null)),
             "backupEnabled" to prefs.getBoolean("backup_enabled", false),
             "wifiOnly" to prefs.getBoolean("wifi_only", true),
             "allowMobileData" to prefs.getBoolean("allow_mobile_data", false),
