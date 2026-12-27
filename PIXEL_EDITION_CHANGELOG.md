@@ -14,6 +14,7 @@ The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The 
 ### Image-generation workflow
 - Added a sequential Text-to-Image variant queue for 1–4 images. Each image is generated and saved one at a time while reusing the loaded model. Fixed seeds increment for each variant; seed `-1` requests a new random seed per image.
 - Added local Prompt Tools to all six generation modes. Style phrases and common negative-prompt starters append to existing text; they do not overwrite it and use no network service.
+- Added a private custom prompt snippet library: save named positive- or negative-prompt fragments, append them in any generation mode, and delete them when no longer needed.
 
 ### Validation still required
 - These unreleased changes have not been compiled or run on the Pixel 7 Pro.

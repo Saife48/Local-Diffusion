@@ -43,3 +43,7 @@ Pixel Edition can save a worker-count override keyed by the exact model filename
 ## Generation history and reproducibility
 
 Local generation history now retains the model filename, positive and negative prompts, sampler, seed, resolution, steps, CFG, guidance and clip skip when available. Users can copy the main prompt, negative prompt, or a complete text recipe from the history detail screen. Existing records without these optional fields continue to load with empty or unavailable values.
+
+## Custom prompt snippets
+
+Users can explicitly save up to 100 named local prompt fragments, each assigned to the positive or negative prompt field. Snippets are stored in app-private storage and are not sent to a network or cloud backup. Applying a snippet appends it to current text and avoids duplicating the exact same phrase.

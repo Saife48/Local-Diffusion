@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Local, optional prompt phrase helpers. These never contact a remote service
-/// and always append to the user's existing text rather than replacing it.
+import 'prompt_template_store.dart';
+
+/// Local prompt helpers. Built-in suggestions and custom snippets append to
+/// existing text; they never silently replace the user's prompt.
 class PromptToolsButton extends StatelessWidget {
   final TextEditingController promptController;
   final TextEditingController negativePromptController;
@@ -16,6 +18,47 @@ class PromptToolsButton extends StatelessWidget {
     required this.onNegativePromptChanged,
   });
 
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: OutlinedButton.icon(
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => _PromptToolsSheet(
+            promptController: promptController,
+            negativePromptController: negativePromptController,
+            onPromptChanged: onPromptChanged,
+            onNegativePromptChanged: onNegativePromptChanged,
+          ),
+        ),
+        icon: const Icon(Icons.auto_awesome, size: 18),
+        label: const Text('Prompt tools'),
+      ),
+    );
+  }
+}
+
+class _PromptToolsSheet extends StatefulWidget {
+  final TextEditingController promptController;
+  final TextEditingController negativePromptController;
+  final ValueChanged<String> onPromptChanged;
+  final ValueChanged<String> onNegativePromptChanged;
+
+  const _PromptToolsSheet({
+    required this.promptController,
+    required this.negativePromptController,
+    required this.onPromptChanged,
+    required this.onNegativePromptChanged,
+  });
+
+  @override
+  State<_PromptToolsSheet> createState() => _PromptToolsSheetState();
+}
+
+class _PromptToolsSheetState extends State<_PromptToolsSheet> {
   static const _styles = <(String, String)>[
     (
       'Photorealistic',
@@ -54,13 +97,28 @@ class PromptToolsButton extends StatelessWidget {
     ),
   ];
 
-  static void _append(
-    TextEditingController controller,
-    String addition,
-  ) {
+  List<PromptTemplate> _customTemplates = [];
+  bool _loadingTemplates = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTemplates();
+  }
+
+  Future<void> _loadTemplates() async {
+    final templates = await PromptTemplateStore.instance.loadAll();
+    if (!mounted) return;
+    setState(() {
+      _customTemplates = templates;
+      _loadingTemplates = false;
+    });
+  }
+
+  void _append(TextEditingController controller, String addition) {
     final current = controller.text.trim();
-    final normalized = addition.toLowerCase();
-    if (current.toLowerCase().contains(normalized)) return;
+    if (addition.trim().isEmpty) return;
+    if (current.toLowerCase().contains(addition.trim().toLowerCase())) return;
 
     final updated = current.isEmpty ? addition : '$current, $addition';
     controller.value = TextEditingValue(
@@ -69,92 +127,238 @@ class PromptToolsButton extends StatelessWidget {
     );
   }
 
-  Future<void> _open(BuildContext context) async {
-    await showModalBottomSheet<void>(
+  void _apply(String target, String text) {
+    if (target == 'negative') {
+      _append(widget.negativePromptController, text);
+      widget.onNegativePromptChanged(widget.negativePromptController.text);
+    } else {
+      _append(widget.promptController, text);
+      widget.onPromptChanged(widget.promptController.text);
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _addCustomTemplate() async {
+    final nameController = TextEditingController();
+    final textController = TextEditingController();
+    String target = 'prompt';
+
+    final created = await showDialog<PromptTemplate>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            8,
-            16,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 16,
-          ),
-          child: SizedBox(
-            height: MediaQuery.of(sheetContext).size.height * 0.72,
-            child: ListView(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Save custom prompt snippet'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Prompt styles',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Append an optional style phrase to your current prompt. You can edit or remove it afterwards.',
-                ),
-                const SizedBox(height: 8),
-                ..._styles.map(
-                  (style) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.auto_awesome_outlined),
-                    title: Text(style.$1),
-                    subtitle: Text(
-                      style.$2,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () {
-                      _append(promptController, style.$2);
-                      onPromptChanged(promptController.text);
-                      Navigator.pop(sheetContext);
-                    },
+                TextField(
+                  controller: nameController,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Snippet name',
+                    border: OutlineInputBorder(),
                   ),
                 ),
-                const Divider(height: 24),
-                Text(
-                  'Negative prompt starters',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Negative prompts are checkpoint-dependent. Use only the parts that help your model; long negative prompts can sometimes hurt results.',
-                ),
-                const SizedBox(height: 8),
-                ..._negativePrompts.map(
-                  (entry) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.block_outlined),
-                    title: Text(entry.$1),
-                    subtitle: Text(
-                      entry.$2,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () {
-                      _append(negativePromptController, entry.$2);
-                      onNegativePromptChanged(negativePromptController.text);
-                      Navigator.pop(sheetContext);
-                    },
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: target,
+                  decoration: const InputDecoration(
+                    labelText: 'Append to',
+                    border: OutlineInputBorder(),
                   ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'prompt',
+                      child: Text('Positive prompt'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'negative',
+                      child: Text('Negative prompt'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => target = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: textController,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Text to append',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Saved locally on this device. A new snippet with the same name replaces the previous one.',
+                  style: TextStyle(fontSize: 12),
                 ),
               ],
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                final text = textController.text.trim();
+                if (name.isEmpty || text.isEmpty) return;
+                Navigator.pop(
+                  dialogContext,
+                  PromptTemplate(
+                    id: DateTime.now().microsecondsSinceEpoch.toString(),
+                    name: name,
+                    text: text,
+                    target: target,
+                  ),
+                );
+              },
+              child: const Text('Save snippet'),
+            ),
+          ],
         ),
       ),
     );
+
+    nameController.dispose();
+    textController.dispose();
+
+    if (created == null) return;
+    try {
+      await PromptTemplateStore.instance.save(created);
+      await _loadTemplates();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save snippet: $error')),
+      );
+    }
+  }
+
+  Future<void> _deleteTemplate(PromptTemplate template) async {
+    try {
+      await PromptTemplateStore.instance.delete(template.id);
+      await _loadTemplates();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete snippet: $error')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: OutlinedButton.icon(
-        onPressed: () => _open(context),
-        icon: const Icon(Icons.auto_awesome, size: 18),
-        label: const Text('Prompt tools'),
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.78,
+          child: ListView(
+            children: [
+              Text('Prompt styles', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              const Text(
+                'Append an optional style phrase to your current prompt. You can edit or remove it afterwards.',
+              ),
+              const SizedBox(height: 8),
+              ..._styles.map(
+                (style) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.auto_awesome_outlined),
+                  title: Text(style.$1),
+                  subtitle: Text(
+                    style.$2,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => _apply('prompt', style.$2),
+                ),
+              ),
+              const Divider(height: 24),
+              Text(
+                'Negative prompt starters',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Negative prompts are checkpoint-dependent. Use only the parts that help your model; long negative prompts can sometimes hurt results.',
+              ),
+              const SizedBox(height: 8),
+              ..._negativePrompts.map(
+                (entry) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.block_outlined),
+                  title: Text(entry.$1),
+                  subtitle: Text(
+                    entry.$2,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => _apply('negative', entry.$2),
+                ),
+              ),
+              const Divider(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'My prompt snippets',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Add custom snippet',
+                    onPressed: _addCustomTemplate,
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                ],
+              ),
+              if (_loadingTemplates)
+                const Center(child: CircularProgressIndicator())
+              else if (_customTemplates.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text('No custom snippets saved yet.'),
+                )
+              else
+                ..._customTemplates.map(
+                  (template) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      template.target == 'negative'
+                          ? Icons.block_outlined
+                          : Icons.bookmark_outline,
+                    ),
+                    title: Text(template.name),
+                    subtitle: Text(
+                      template.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => _apply(template.target, template.text),
+                    trailing: IconButton(
+                      tooltip: 'Delete snippet',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _deleteTemplate(template),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
