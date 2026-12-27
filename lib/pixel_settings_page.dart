@@ -192,6 +192,16 @@ class PixelSettingsPage extends StatelessWidget {
                         'Currently loaded native backend: ${FFIBindings.getCurrentBackend()}',
                         style: theme.textTheme.p,
                       ),
+                      if (FFIBindings.getLastBackendError() != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          FFIBindings.getLastBackendError()!,
+                          style: const TextStyle(
+                            color: Colors.orange,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       const Text(
                         'A Vulkan or OpenCL library loading successfully does not by itself prove that Mali-G710 inference is accelerated. Keep CPU as the known baseline until the same model and settings are benchmarked on each backend.',

@@ -1654,8 +1654,7 @@ class _ScribblePageState extends State<ScribblePage>
                                         newBackend); // Re-init FFI
                                     setState(() {
                                       _selectedBackend = FFIBindings.getCurrentBackend();
-                                      _cores = FFIBindings.getCores() *
-                                          2; // Re-fetch cores
+                                      _cores = FFIBindings.getCores(); // Re-fetch cores
                                     });
                                     print(
                                         "Scribble: Backend changed to: $_selectedBackend");
