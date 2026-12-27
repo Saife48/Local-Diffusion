@@ -251,6 +251,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   String _progressMessage = '';
   String _totalTime = '';
   int _cores = 0;
+  int _cpuThreads = 0; // 0 keeps the original native automatic default
   List<String> _loraNames = [];
   final TextEditingController _promptController = TextEditingController();
   final Map<String, OverlayEntry?> _overlayEntries = {};
@@ -475,9 +476,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   }
 
   void _initializeProcessor(String modelPath, bool useFlashAttention,
-      SDType modelType, Schedule schedule) {
+      SDType modelType, Schedule schedule, int cpuThreads) {
     setState(() {
       isModelLoading = true;
+      _cpuThreads = cpuThreads;
       loadingText = 'Loading Model...'; // Set loading text immediately
     });
     _processor?.dispose();
@@ -487,6 +489,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       useFlashAttention: useFlashAttention,
       modelType: modelType,
       schedule: schedule,
+      cpuThreads: cpuThreads,
       loraPath: _loraPath,
       taesdPath: _taesdPath,
       useTinyAutoencoder: useTAESD,
@@ -722,6 +725,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   void showModelLoadDialog() {
     String selectedQuantization = 'NONE';
     String selectedSchedule = 'DEFAULT';
+    int selectedCpuThreads = _cpuThreads;
     bool useFlashAttention = false;
     String? flashAttentionError; // Added state for error message
 
@@ -798,6 +802,43 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Text('CPU Threads:'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ShadSelect<int>(
+                      placeholder: Text(selectedCpuThreads == 0
+                          ? 'Auto (original default)'
+                          : '$selectedCpuThreads threads'),
+                      onChanged: (value) => setState(
+                          () => selectedCpuThreads = value ?? 0),
+                      options: [
+                        const ShadOption(
+                          value: 0,
+                          child: Text('Auto (original default)'),
+                        ),
+                        ...List.generate(
+                          _cores > 0 ? _cores : 8,
+                          (index) => ShadOption(
+                            value: index + 1,
+                            child: Text('${index + 1} threads'),
+                          ),
+                        ),
+                      ],
+                      selectedOptionBuilder: (context, value) => Text(
+                        value == 0 ? 'Auto' : '$value threads',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Auto keeps the original native thread setting. Manual values change thread count only; Android still schedules threads across CPU cores.',
+                style: TextStyle(fontSize: 11),
               ),
               const SizedBox(height: 16),
               ShadSwitch(
@@ -962,6 +1003,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                           (s) => s.displayName == selectedSchedule,
                           orElse: () => Schedule.DISCRETE,
                         ),
+                        selectedCpuThreads,
                       );
                     }
                   }
@@ -1350,6 +1392,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
             ),
             const SizedBox(height: 12), // Spacing after backend dropdown
             PixelPerformanceMonitor(
+              cpuThreads: _cpuThreads,
               isGenerating: isGenerating,
               stepsPerSecond: _stepsPerSecond,
             ),
