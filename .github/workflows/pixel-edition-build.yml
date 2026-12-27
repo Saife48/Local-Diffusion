@@ -54,10 +54,46 @@ jobs:
       - name: Build release APK for 64-bit Android
         run: flutter build apk --release --target-platform android-arm64
 
-      - name: Upload installable APK
+      - name: Package and verify versioned APK
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
+          APP_VERSION="${VERSION_LINE%%+*}"
+          BUILD_NUMBER="${VERSION_LINE##*+}"
+          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-v${APP_VERSION}+${BUILD_NUMBER}-arm64"
+
+          mkdir -p dist
+          APK_PATH="dist/${ARTIFACT_STEM}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
+
+          # An APK is itself a ZIP archive. Validate it before uploading.
+          unzip -t "$APK_PATH" >/dev/null
+          sha256sum "$APK_PATH" > "${APK_PATH}.sha256"
+
+          cat > dist/INSTALL.txt <<EOF
+          Local Diffusion Pixel Edition
+          Version: ${APP_VERSION}+${BUILD_NUMBER}
+          Architecture: Android ARM64
+
+          1. Extract this artifact ZIP.
+          2. Install the APK named ${ARTIFACT_STEM}.apk.
+          3. Keep the .sha256 file if you want to verify the APK in Termux:
+             sha256sum -c ${ARTIFACT_STEM}.apk.sha256
+
+          If your file manager reports "Data error" while opening this ZIP,
+          delete that incomplete download and download the complete artifact again.
+          The APK inside this archive was checked with unzip -t before upload.
+          EOF
+
+          echo "artifact_name=${ARTIFACT_STEM}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload versioned installable APK
         uses: actions/upload-artifact@v7
         with:
-          name: local-diffusion-pixel-edition-arm64
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: dist/*
+          compression-level: 0
           if-no-files-found: error
           retention-days: 14
