@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build-mega-sdk-arm64:
     name: Build official MEGA SDK for Android ARM64
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 120
 
     steps:
