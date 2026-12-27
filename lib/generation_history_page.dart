@@ -303,6 +303,10 @@ class _HistoryImagePage extends StatelessWidget {
                   ],
                   const SizedBox(height: 4),
                   Text('Seed: ${item.seed}'),
+                  if (item.clipSkip != null) ...[
+                    const SizedBox(height: 4),
+                    Text('Clip skip: ${item.clipSkip}'),
+                  ],
                   if (item.steps != null || item.cfgScale != null || item.guidance != null) ...[
                     const SizedBox(height: 4),
                     Text([
