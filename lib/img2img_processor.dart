@@ -6,6 +6,7 @@ import 'dart:ffi';
 import 'package:ffi/ffi.dart';
 import 'package:gal/gal.dart';
 import 'utils.dart';
+import 'generation_history_store.dart';
 import 'ffi_bindings.dart';
 import 'stable_diffusion_service.dart';
 import 'sd_image.dart';
@@ -842,9 +843,26 @@ class Img2ImgProcessor {
   }
 
   Future<String> saveGeneratedImage(ui.Image image, String prompt, int width,
-      int height, SampleMethod sampleMethod) async {
+      int height, SampleMethod sampleMethod, {
+      String generationMode = 'Text to Image',
+  }) async {
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     if (bytes == null) return 'Failed to encode image';
+
+    try {
+      await GenerationHistoryStore.instance.add(
+        imageBytes: bytes.buffer.asUint8List(),
+        prompt: prompt,
+        width: width,
+        height: height,
+        sampler: sampleMethod.displayName,
+        seed: StableDiffusionService.lastUsedSeed?.toString() ?? 'Unknown',
+        mode: generationMode,
+      );
+    } catch (error) {
+      // History is optional: never prevent the original gallery save.
+      print('Could not save generation history: $error');
+    }
 
     final seedString = StableDiffusionService.lastUsedSeed != null
         ? '_seed${StableDiffusionService.lastUsedSeed}'
