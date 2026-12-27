@@ -7,6 +7,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math; // Import dart:math
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'prompt_tools.dart';
 import 'pixel_settings_page.dart';
 import 'setting_help.dart';
@@ -34,6 +35,31 @@ import 'photomaker_page.dart';
 import 'mask_editor.dart';
 import 'image_processing_utils.dart'; // Import the image processing utils
 // import 'image_cropper.dart'; // Removed unused import
+
+// Run mask feathering away from Flutter's UI isolate.
+Uint8List _blurInpaintingMask(Map<String, Object> request) {
+  final bytes = request['maskData'] as Uint8List;
+  final width = request['width'] as int;
+  final height = request['height'] as int;
+  final radius = request['radius'] as int;
+
+  if (radius <= 0) return bytes;
+  if (width <= 0 || height <= 0 || bytes.length != width * height) {
+    throw ArgumentError('Mask dimensions do not match the mask data.');
+  }
+
+  final maskImage = img.Image.fromBytes(
+    width: width,
+    height: height,
+    bytes: bytes.buffer,
+    format: img.Format.uint8,
+    numChannels: 1,
+  );
+  final blurred = img.gaussianBlur(maskImage, radius: radius);
+  return Uint8List.fromList(
+    blurred.getBytes(order: img.ChannelOrder.red),
+  );
+}
 
 // --- Definitions moved from image_cropper.dart ---
 
@@ -145,6 +171,7 @@ class _InpaintingPageState extends State<InpaintingPage>
   ui.Image? _maskImageUi;
   List<Stroke> _currentStrokes = []; // Store strokes
   bool _invertMask = false; // State for the checkbox
+  int maskFeatherRadius = 0; // Gaussian feather radius in output pixels
   List<String> _generationLogs = []; // To store logs for the last generation
   bool _showLogsButton = false; // To control visibility of the log button
   bool _isDiffusionModelType =
@@ -638,6 +665,7 @@ class _InpaintingPageState extends State<InpaintingPage>
       _maskImageUi = null;
       _currentStrokes = []; // Clear strokes
       _invertMask = false;
+      maskFeatherRadius = 0;
       _showCropUI = false; // Hide crop UI
       _cropRect = Rect.zero;
       _imageDisplaySize = Size.zero;
@@ -1860,6 +1888,39 @@ class _InpaintingPageState extends State<InpaintingPage>
                 label: const Text('Invert Mask'),
               ),
                 ),
+              SettingHelp(
+                message: 'Softens the boundary of the mask with a Gaussian blur before generation. 0 keeps the original hard edge. Higher values create a wider transition and may help reduce visible seams, but excessive feathering can soften the editable boundary. Radius is measured in final output pixels and is applied after crop and inversion.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text('Mask Feather'),
+                        const Spacer(),
+                        Text(
+                          maskFeatherRadius == 0
+                              ? 'Off'
+                              : '${maskFeatherRadius} px',
+                        ),
+                      ],
+                    ),
+                    ShadSlider(
+                      initialValue: maskFeatherRadius.toDouble(),
+                      min: 0,
+                      max: 24,
+                      divisions: 24,
+                      onChanged: (value) => setState(
+                        () => maskFeatherRadius = value.round(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Feathering is applied when you generate; the mask editor preview above remains the original mask.',
+                style: TextStyle(fontSize: 12),
+              ),
             ],
             // --- Advanced Model Options Accordion ---
             ShadAccordion<Map<String, dynamic>>(
@@ -3636,6 +3697,7 @@ class _InpaintingPageState extends State<InpaintingPage>
                   'strength': strength,
                   'controlStrength': controlStrength,
                   'invertMask': _invertMask,
+                  'maskFeatherRadius': maskFeatherRadius,
               },
               onApply: (values) {
                   double readDouble(String key, double fallback) =>
@@ -3663,6 +3725,7 @@ class _InpaintingPageState extends State<InpaintingPage>
                     strength = readDouble('strength', strength);
                     controlStrength = readDouble('controlStrength', controlStrength);
                     _invertMask = (values['invertMask'] as bool?) ?? _invertMask;
+                    maskFeatherRadius = readInt('maskFeatherRadius', maskFeatherRadius).clamp(0, 24);
                   });
               },
             ),
@@ -3753,13 +3816,36 @@ class _InpaintingPageState extends State<InpaintingPage>
                     final Uint8List? baseMaskData =
                         croppedData?.maskBytes ?? _maskData;
 
-                    // Apply inversion to the effective mask data if needed
-                    final Uint8List? finalMaskData = baseMaskData == null
-                        ? null
-                        : (_invertMask
-                            ? _invertMaskData(
-                                baseMaskData) // Use baseMaskData here
-                            : baseMaskData); // Use baseMaskData here
+                    // Apply inversion first, then feather the final-size mask.
+                    // A zero radius preserves the original binary mask exactly.
+                    Uint8List? finalMaskData;
+                    if (baseMaskData != null) {
+                      final maskForGeneration = _invertMask
+                          ? _invertMaskData(baseMaskData)
+                          : baseMaskData;
+
+                      if (maskFeatherRadius > 0) {
+                        setState(() => status = 'Feathering mask...');
+                        try {
+                          finalMaskData = await compute(
+                            _blurInpaintingMask,
+                            <String, Object>{
+                              'maskData': Uint8List.fromList(maskForGeneration),
+                              'width': effectiveWidth,
+                              'height': effectiveHeight,
+                              'radius': maskFeatherRadius,
+                            },
+                            debugLabel: 'Inpainting mask feather',
+                          );
+                        } catch (error) {
+                          _showTemporaryError('Could not feather mask: $error');
+                          if (mounted) setState(() => isGenerating = false);
+                          return;
+                        }
+                      } else {
+                        finalMaskData = maskForGeneration;
+                      }
+                    }
 
                     // --- Control Image Processing Logic ---
                     Uint8List? finalControlBytes;

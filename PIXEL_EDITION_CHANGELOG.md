@@ -12,6 +12,7 @@ The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The 
 - Added the Pixel Edition Settings entry to all generation-mode drawers and the upscaler.
 
 ### Image-generation workflow
+- Added optional Inpainting mask feathering (0–24 output pixels). The app applies a Gaussian blur to the final cropped/resized and optionally inverted mask immediately before generation; radius 0 preserves the original mask. Processing runs on a background Dart isolate, and feather radius is saved in Inpainting presets.
 - Added reusable, mode-specific generation presets to Text-to-Image, Img2Img, Inpainting, Outpainting, Scribble-to-Image and PhotoMaker. Each mode has its own preset list, so identically named presets cannot overwrite another mode's settings.
 - Presets capture sampler, CFG, steps, seed, advanced sampling values and relevant mode-specific controls (such as denoising strength, Outpainting padding, or PhotoMaker style strength). Prompts, input images, masks and model files are not stored; loading a preset never changes the active model.
 - Added a sequential Text-to-Image variant queue for 1–4 images. Each image is generated and saved one at a time while reusing the loaded model. Fixed seeds increment for each variant; seed `-1` requests a new random seed per image.
