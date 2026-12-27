@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
+import 'setting_help.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -2524,18 +2525,24 @@ class _OutpaintingPageState extends State<OutpaintingPage>
             const SizedBox(height: 16), // Spacing after accordion
 
             // --- Prompts ---
-            ShadInput(
+            SettingHelp(
+                message: "Describe how the expanded image should continue beyond the original borders. Mention background, lighting, perspective, materials and any subjects that should appear in the new area.",
+                child: ShadInput(
               key: _promptFieldKey,
               placeholder: const Text('Prompt'),
               controller: _promptController,
               onChanged: (String? v) => setState(() => prompt = v ?? ''),
             ),
+              ),
             const SizedBox(height: 16),
-            ShadInput(
+            SettingHelp(
+                message: "Describe unwanted elements or defects. Negative prompts are model-dependent and may have little effect on some distilled models.",
+                child: ShadInput(
               placeholder: const Text('Negative Prompt'),
               onChanged: (String? v) =>
                   setState(() => negativePrompt = v ?? ''),
             ),
+              ),
             const SizedBox(height: 16),
 
             // --- New Advanced Sampling Options Accordion (Copied) ---
@@ -3239,7 +3246,9 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                             ),
                           ], // End of always shown block
                           // --- Control Strength ---
-                          Row(
+                          SettingHelp(
+                message: "Controls how strongly the optional ControlNet reference guides structure. Lower values give the prompt more freedom; higher values follow the reference more closely.",
+                child: Row(
                             children: [
                               const Text('Control Strength'),
                               const SizedBox(width: 8),
@@ -3275,6 +3284,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                               Text(controlStrength.toStringAsFixed(2)),
                             ],
                           ),
+              ),
                         ],
                       ),
                     ),
@@ -3285,7 +3295,9 @@ class _OutpaintingPageState extends State<OutpaintingPage>
             const SizedBox(height: 16),
 
             // --- Sampling Parameters ---
-            Row(
+            SettingHelp(
+                message: "The sampler controls how noise is removed at each step. Different samplers trade speed and image character. Use a sampler recommended for the selected model.",
+                child: Row(
               children: [
                 const Text('Sampling Method'),
                 const SizedBox(width: 8),
@@ -3305,8 +3317,11 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                 ),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "CFG controls how strongly the text prompt guides the result. Higher values can strengthen prompt adherence, but too much may make the image harsh or unnatural.",
+                child: Row(
               children: [
                 const Text('CFG Scale'),
                 const SizedBox(width: 8),
@@ -3324,8 +3339,11 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                 Text(cfg.toStringAsFixed(1)),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "The number of denoising iterations. More steps take longer and eventually give diminishing returns. Distilled models are designed for fewer steps.",
+                child: Row(
               children: [
                 const Text('Steps'),
                 const SizedBox(width: 8),
@@ -3343,9 +3361,12 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                 Text(steps.toString()),
               ],
             ),
+              ),
             const SizedBox(height: 16),
             // Strength (Denoising Strength for img2img)
-            Row(
+            SettingHelp(
+                message: "Denoising strength controls how much of the source image is regenerated during outpainting. Lower values preserve more of the original; higher values give the model more freedom to invent the expanded region.",
+                child: Row(
               children: [
                 const Text('Denoising Strength'),
                 const SizedBox(width: 8),
@@ -3363,10 +3384,13 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                 Text(strength.toStringAsFixed(2)),
               ],
             ),
+              ),
             const SizedBox(height: 16),
 
             // --- Output Dimensions (Display Only) ---
-            Row(
+            SettingHelp(
+                message: "Width and Height show the output canvas size. Larger canvases need more RAM and can slow or crash generation on a phone.",
+                child: Row(
               children: [
                 const Text('Width'), // Keep the label consistent
                 const SizedBox(width: 8),
@@ -3409,18 +3433,22 @@ class _OutpaintingPageState extends State<OutpaintingPage>
                 ),
               ],
             ),
+              ),
             const SizedBox(height: 16),
 
             // --- Seed ---
             const Text('Seed (-1 for random)'),
             const SizedBox(height: 8),
-            ShadInput(
+            SettingHelp(
+                message: "A fixed seed initializes repeatable starting noise. Keep it unchanged to compare prompt or setting changes; use -1 for a new random seed.",
+                child: ShadInput(
               enabled: !(isModelLoading || isGenerating),
               placeholder: const Text('Seed'),
               keyboardType: TextInputType.number,
               onChanged: (String? v) => setState(() => seed = v ?? "-1"),
               initialValue: seed,
             ),
+              ),
             const SizedBox(height: 16),
 
             // --- Generate Button ---
