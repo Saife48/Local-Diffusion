@@ -99,9 +99,32 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
+      - name: Verify permanent release signing secrets
+        env:
+          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
+          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
+          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
+          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in PIXEL_EDITION_KEYSTORE_BASE64 PIXEL_EDITION_STORE_PASSWORD PIXEL_EDITION_KEY_ALIAS PIXEL_EDITION_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Missing stable signing secrets: %s\\n' "${missing[*]}"
+            echo 'Create these under Settings > Secrets and variables > Actions before building a release.'
+            exit 1
+          fi
+          echo 'Persistent Pixel Edition signing credentials are present.'
+
       - name: Build release APK for 64-bit Android
         env:
           MEGA_APP_KEY: ${{ secrets.MEGA_APP_KEY }}
+          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
+          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
+          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
+          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
         run: flutter build apk --release --target-platform android-arm64
 
       - name: Package and verify versioned APK
@@ -126,6 +149,7 @@ jobs:
           Local Diffusion Pixel Edition
           Version: ${APP_VERSION_LABEL}
           Architecture: Android ARM64
+          Signing: Persistent Pixel Edition release key (update-compatible)
 
           1. Extract this artifact ZIP.
           2. Install the APK named ${ARTIFACT_STEM}.apk.
