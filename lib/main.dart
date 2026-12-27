@@ -477,10 +477,13 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   }
 
   void _initializeProcessor(String modelPath, bool useFlashAttention,
-      SDType modelType, Schedule schedule, [int cpuThreads = 0]) {
+      SDType modelType, Schedule schedule, [int? cpuThreads]) {
+    // Preserve the current choice when an existing model component is reloaded.
+    // A value of 0 is an explicit choice to restore the original automatic mode.
+    final configuredCpuThreads = cpuThreads ?? _cpuThreads;
     setState(() {
       isModelLoading = true;
-      _cpuThreads = cpuThreads;
+      _cpuThreads = configuredCpuThreads;
       loadingText = 'Loading Model...'; // Set loading text immediately
     });
     _processor?.dispose();
@@ -490,7 +493,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       useFlashAttention: useFlashAttention,
       modelType: modelType,
       schedule: schedule,
-      cpuThreads: cpuThreads,
+      cpuThreads: configuredCpuThreads,
       loraPath: _loraPath,
       taesdPath: _taesdPath,
       useTinyAutoencoder: useTAESD,
