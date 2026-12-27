@@ -22,6 +22,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
   Timer? _timer;
   bool _reading = false;
   bool _useRootTelemetry = false;
+  bool _rootRetryBlocked = false;
   String _rootStatus = 'Root readings are off';
   Map<String, String> _rootFiles = {};
   DateTime? _lastRootReadAt;
@@ -55,6 +56,7 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
   }
 
   Future<Map<String, String>> _readRootFiles() async {
+    if (_rootRetryBlocked) return {};
     final lastRead = _lastRootReadAt;
     if (lastRead != null &&
         DateTime.now().difference(lastRead) < const Duration(seconds: 5)) {
@@ -85,8 +87,9 @@ done
       final result = await Process.run('su', ['-c', script])
           .timeout(const Duration(seconds: 15));
       if (result.exitCode != 0) {
+        _rootRetryBlocked = true;
         _rootStatus = 'Root command denied or unavailable (exit ' +
-            result.exitCode.toString() + ')';
+            result.exitCode.toString() + '). Toggle root off/on to retry.';
         return {};
       }
 
@@ -124,12 +127,15 @@ done
               ' readings • ' + zramCount.toString() + ' zRAM device(s)';
       return parsed;
     } on ProcessException catch (error) {
+      _rootRetryBlocked = true;
       _rootStatus = 'KernelSU su was not found: ' + error.message;
       return {};
     } on TimeoutException {
-      _rootStatus = 'Root request timed out. Approve Local Diffusion in KernelSU.';
+      _rootRetryBlocked = true;
+      _rootStatus = 'Root request timed out. Toggle root off/on and approve Local Diffusion in KernelSU.';
       return {};
     } catch (error) {
+      _rootRetryBlocked = true;
       _rootStatus = 'Root telemetry failed: ' + error.toString();
       return {};
     }
@@ -434,6 +440,7 @@ done
             onChanged: (enabled) async {
               setState(() {
                 _useRootTelemetry = enabled;
+                _rootRetryBlocked = false;
                 _rootStatus = enabled
                     ? 'Requesting root access… approve Local Diffusion in KernelSU'
                     : 'Root readings are off';
