@@ -7,6 +7,7 @@ import 'dart:math' as math; // Import dart:math
 
 import 'package:flutter/material.dart';
 import 'setting_help.dart';
+import 'generation_keep_alive.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -218,6 +219,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
 
   @override
   void dispose() {
+    unawaited(GenerationKeepAlive.stop());
     _errorMessageTimer?.cancel();
     // _modelErrorTimer?.cancel(); // Removed as _modelError is removed
     _loadingErrorTimer?.cancel(); // Cancel the general loading error timer
@@ -393,6 +395,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
           result['generationTime']; // Extract time from map
 
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await GenerationKeepAlive.stop();
 
       setState(() {
         isGenerating = false;
@@ -424,6 +427,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
   // --- Copied Error Handling Logic from main.dart ---
   // New method to handle loading errors centrally
   void _handleLoadingError(String errorType, String errorMessage) {
+    unawaited(GenerationKeepAlive.stop());
     _loadingErrorTimer?.cancel(); // Cancel previous timer if any
 
     // Call the central reset function
@@ -3737,6 +3741,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                     }
                     // --- End Skip Layers Formatting ---
 
+                    await GenerationKeepAlive.start();
                     _processor!.generateImg2Img(
                       inputImageData: effectiveImageData, // Use effective data
                       inputWidth: effectiveWidth, // Use effective width
