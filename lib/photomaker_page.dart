@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'setting_help.dart';
+import 'generation_keep_alive.dart';
 import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:developer' as developer;
@@ -150,6 +151,7 @@ class _PhotomakerPageState extends State<PhotomakerPage>
 
   @override
   void dispose() {
+    unawaited(GenerationKeepAlive.stop());
     _errorMessageTimer?.cancel();
     // _modelErrorTimer?.cancel(); // Removed
     _loadingErrorTimer?.cancel(); // Cancel the general loading error timer
@@ -252,6 +254,7 @@ class _PhotomakerPageState extends State<PhotomakerPage>
       final String? generationTime = result['generationTime']; // Extract time
 
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await GenerationKeepAlive.stop();
 
       setState(() {
         isGenerating = false;
@@ -282,6 +285,7 @@ class _PhotomakerPageState extends State<PhotomakerPage>
   // --- Copied Error Handling Logic from main.dart ---
   // New method to handle loading errors centrally
   void _handleLoadingError(String errorType, String errorMessage) {
+    unawaited(GenerationKeepAlive.stop());
     _loadingErrorTimer?.cancel(); // Cancel previous timer if any
 
     // Call the central reset function
@@ -2360,6 +2364,7 @@ class _PhotomakerPageState extends State<PhotomakerPage>
                     }
                     // --- End Skip Layers Formatting ---
 
+                    await GenerationKeepAlive.start();
                     _processor!.generateImage(
                       prompt: prompt,
                       negativePrompt: negativePrompt,
