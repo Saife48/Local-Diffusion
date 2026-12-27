@@ -35,7 +35,7 @@ class _CloudBackupPageState extends State<CloudBackupPage> {
     super.initState();
     _refresh();
     _restoreTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted && _restoring) _refresh();
+      if (mounted && (_restoring || _backupEnabled)) _refresh();
     });
   }
 
@@ -155,6 +155,9 @@ class _CloudBackupPageState extends State<CloudBackupPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final activeBytes = (_state['activeTransferBytes'] as num?)?.toInt() ?? 0;
+    final activeTotal = (_state['activeTransferTotalBytes'] as num?)?.toInt() ?? 0;
+    final lastUploadAt = (_state['lastUploadAt'] as num?)?.toInt() ?? 0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cloud Backup'),
@@ -210,6 +213,24 @@ class _CloudBackupPageState extends State<CloudBackupPage> {
                           Text(
                             (_state['lastError'] as String),
                             style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        ],
+                        if (lastUploadAt > 0) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Last successful upload: ${DateTime.fromMillisecondsSinceEpoch(lastUploadAt).toLocal().toString().split('.').first}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                        if (_backupEnabled && activeTotal > 0) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Uploading image • ${(activeBytes / 1048576).toStringAsFixed(1)} / ${(activeTotal / 1048576).toStringAsFixed(1)} MB',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(
+                            value: (activeBytes / activeTotal).clamp(0.0, 1.0),
                           ),
                         ],
                         if (_state['email'] is String &&
