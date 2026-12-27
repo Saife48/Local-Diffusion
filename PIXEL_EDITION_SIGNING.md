@@ -21,7 +21,12 @@ Its SHA-256 checksum is:
 
 `d31a80ac6645f28f55a72316b743370d713963853c539f443709d75afed3db95`
 
-On the phone, place it in Downloads and use Termux to create the one-line Base64 value:
+The release certificate SHA-256 fingerprint is:
+
+`AE:24:0D:76:C1:B1:35:9C:DD:8F:CC:CC:4C:CB:12:B2:FC:9D:6B:6F:48:63:2D:C5:0A:94:D9:26:A1:B3:2B:77`
+
+
+On the phone, place it in Downloads and use Termux to create the one-line Base64 value. Run `termux-setup-storage` once first if Termux has not been granted shared-storage access:
 
 ```sh
 pkg install coreutils
