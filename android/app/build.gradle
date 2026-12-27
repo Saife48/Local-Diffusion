@@ -75,6 +75,8 @@ android {
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
         main.java.srcDirs += 'src/main/mega-sdk/java'
+        // The MEGA SDK's Swing adapter is desktop-only and cannot compile on Android.
+        main.java.exclude '**/MegaApiSwing.java'
         main.jniLibs.srcDirs += 'src/main/mega-sdk/jniLibs'
     }
 
