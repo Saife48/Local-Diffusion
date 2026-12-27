@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: pixel-edition-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-android-arm64:
@@ -30,6 +30,25 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+
+      - name: Verify permanent release signing secrets
+        env:
+          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
+          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
+          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
+          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in PIXEL_EDITION_KEYSTORE_BASE64 PIXEL_EDITION_STORE_PASSWORD PIXEL_EDITION_KEY_ALIAS PIXEL_EDITION_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing stable signing secrets: ${missing[*]}"
+            echo 'Create these under Settings > Secrets and variables > Actions before building a release.'
+            exit 1
+          fi
+          echo 'Persistent Pixel Edition signing credentials are present.'
 
       # The native MEGA SDK is compiled separately from the Flutter app and
       # cached as ARM64-only source bindings plus libmega.so.
@@ -98,25 +117,6 @@ jobs:
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
-
-      - name: Verify permanent release signing secrets
-        env:
-          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
-          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
-          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
-          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          missing=()
-          for name in PIXEL_EDITION_KEYSTORE_BASE64 PIXEL_EDITION_STORE_PASSWORD PIXEL_EDITION_KEY_ALIAS PIXEL_EDITION_KEY_PASSWORD; do
-            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
-          done
-          if (( ${#missing[@]} > 0 )); then
-            echo "::error::Missing stable signing secrets: ${missing[*]}"
-            echo 'Create these under Settings > Secrets and variables > Actions before building a release.'
-            exit 1
-          fi
-          echo 'Persistent Pixel Edition signing credentials are present.'
 
       - name: Build release APK for 64-bit Android
         env:
