@@ -88,8 +88,10 @@ android {
     }
 
     signingConfigs {
-        if (pixelSigningReady) {
-            pixelEditionRelease {
+        // Keep the config declared for debug-only Gradle invocations too.
+        // Actual release tasks are blocked above unless all secrets are present.
+        pixelEditionRelease {
+            if (pixelSigningReady) {
                 storeFile pixelReleaseKeystore
                 storeType "JKS"
                 storePassword pixelSigningEnv.storePassword
