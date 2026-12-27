@@ -48,11 +48,11 @@ class GenerationPresetStore {
   Future<File> _getFile() async {
     final supportDirectory = await getApplicationSupportDirectory();
     final presetDirectory =
-        Directory('\${supportDirectory.path}/pixel_edition');
+        Directory('${supportDirectory.path}/pixel_edition');
     if (!await presetDirectory.exists()) {
       await presetDirectory.create(recursive: true);
     }
-    return File('\${presetDirectory.path}/$_fileName');
+    return File('${presetDirectory.path}/$_fileName');
   }
 
   Future<List<GenerationPreset>> loadAll() async {
