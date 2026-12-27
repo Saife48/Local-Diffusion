@@ -19,7 +19,7 @@ class MegaUploadWorker(
         val remoteName = inputData.getString(KEY_NAME) ?: File(path).name
         val file = File(path)
 
-        if (!file.isFile || !file.canRead()) return Result.failure()
+        if (!MegaCloudBackupManager.isBackupEnabled(applicationContext)) {\n            try { file.delete() } catch (_: Exception) { }\n            return Result.success()\n        }\n        if (!file.isFile || !file.canRead()) return Result.failure()
         if (!MegaCloudBackupManager.isNetworkAllowed(applicationContext)) {
             return Result.retry()
         }
@@ -29,7 +29,7 @@ class MegaUploadWorker(
             file.absolutePath,
             remoteName
         )
-        if (!uploaded) return Result.retry()
+        if (!uploaded) {\n            return if (runAttemptCount >= 8) Result.failure() else Result.retry()\n        }
 
         // Remove the temporary upload copy only after the SDK confirms success.
         try { file.delete() } catch (_: Exception) { }
