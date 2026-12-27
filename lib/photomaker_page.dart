@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'cloud_backup_page.dart';
 import 'package:flutter/material.dart';
 import 'setting_help.dart';
 import 'generation_keep_alive.dart';
@@ -700,6 +701,19 @@ class _PhotomakerPageState extends State<PhotomakerPage>
         backgroundColor: theme.colorScheme.background,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'MEGA cloud backup',
+            icon: const Icon(Icons.cloud_upload_outlined),
+            onPressed: (isGenerating || isModelLoading)
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CloudBackupPage(),
+                      ),
+                    );
+                  },
+          ),
           IconButton(
             tooltip: 'Generation history',
             icon: const Icon(Icons.history),
