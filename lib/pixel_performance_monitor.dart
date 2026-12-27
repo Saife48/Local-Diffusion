@@ -70,7 +70,7 @@ read_one() {
   cat "$file" 2>/dev/null
   printf '\n__PE_END__\n'
 }
-for file in /proc/meminfo /proc/swaps \
+for file in /proc/meminfo /proc/stat /proc/swaps \
   /sys/block/zram*/disksize /sys/block/zram*/mm_stat \
   /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq \
   /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq \
