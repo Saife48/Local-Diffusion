@@ -6,6 +6,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math; // Import dart:math
 
 import 'package:flutter/material.dart';
+import 'setting_help.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -2667,18 +2668,24 @@ class _Img2ImgPageState extends State<Img2ImgPage>
             // --- End Advanced Model Options Accordion ---
 
             const SizedBox(height: 16), // Spacing after accordion
-            ShadInput(
+            SettingHelp(
+                message: "Describe the image you want. Include the subject, action, setting, lighting and visual style. In Img2Img, the source image also influences the result.",
+                child: ShadInput(
               key: _promptFieldKey,
               placeholder: const Text('Prompt'),
               controller: _promptController,
               onChanged: (String? v) => setState(() => prompt = v ?? ''),
             ),
+              ),
             const SizedBox(height: 16),
-            ShadInput(
+            SettingHelp(
+                message: "Describe unwanted elements or defects. Negative prompts are model-dependent and may have little effect on some distilled models.",
+                child: ShadInput(
               placeholder: const Text('Negative Prompt'),
               onChanged: (String? v) =>
                   setState(() => negativePrompt = v ?? ''),
             ),
+              ),
             const SizedBox(height: 16),
 
             // --- New Advanced Sampling Options Accordion (Copied from main.dart, VAE Tiling moved here) ---
@@ -3333,7 +3340,9 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                             ],
                           ),
                           const SizedBox(height: 16),
-                          Row(
+                          SettingHelp(
+                message: "Controls how strongly the optional ControlNet reference guides structure. Lower values give the prompt more freedom; higher values follow the reference more closely.",
+                child: Row(
                             children: [
                               const Text('Control Strength'),
                               const SizedBox(width: 8),
@@ -3350,6 +3359,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                               Text(controlStrength.toStringAsFixed(2)),
                             ],
                           ),
+              ),
                         ],
                       ),
                     ),
@@ -3358,7 +3368,9 @@ class _Img2ImgPageState extends State<Img2ImgPage>
               ),
             ],
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "The sampler controls how noise is removed at each step. Different samplers trade speed and image character. Use a sampler recommended for the selected model.",
+                child: Row(
               children: [
                 const Text('Sampling Method'),
                 const SizedBox(width: 8),
@@ -3376,8 +3388,11 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                 ),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "CFG controls how strongly the text prompt guides the result. Higher values can strengthen prompt adherence, but too much may make the image harsh or unnatural. LCM and Turbo models often need low values.",
+                child: Row(
               children: [
                 const Text('CFG'),
                 const SizedBox(width: 8),
@@ -3393,8 +3408,11 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                 Text(cfg.toStringAsFixed(1)),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "The number of denoising iterations. More steps take longer and eventually give diminishing returns. LCM, Turbo and Lightning models are designed for fewer steps.",
+                child: Row(
               children: [
                 const Text('Steps'),
                 const SizedBox(width: 8),
@@ -3410,8 +3428,11 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                 Text(steps.toString()),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "Img2Img strength controls how much the source image is changed. Lower values preserve more of the original; higher values allow larger changes and may replace more of the composition.",
+                child: Row(
               children: [
                 const Text('Strength'),
                 const SizedBox(width: 8),
@@ -3427,8 +3448,11 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                 Text(strength.toStringAsFixed(2)),
               ],
             ),
+              ),
             const SizedBox(height: 16),
-            Row(
+            SettingHelp(
+                message: "Width and Height set the output canvas size. Larger dimensions consume much more RAM and can slow or crash generation on a phone; increase them gradually.",
+                child: Row(
               children: [
                 const Text('Width'),
                 const SizedBox(width: 8),
@@ -3488,15 +3512,19 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                 ),
               ],
             ),
+              ),
             const SizedBox(height: 16),
             const Text('Seed (-1 for random)'),
             const SizedBox(height: 8),
-            ShadInput(
+            SettingHelp(
+                message: "A fixed seed initializes repeatable starting noise. Keep the same seed with the same model and settings to compare changes; use -1 for a new random seed.",
+                child: ShadInput(
               placeholder: const Text('Seed'),
               keyboardType: TextInputType.number,
               onChanged: (String? v) => setState(() => seed = v ?? "-1"),
               initialValue: seed,
             ),
+              ),
             const SizedBox(height: 16),
             Row(
               // Wrap buttons in a Row
