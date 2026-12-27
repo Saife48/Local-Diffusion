@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'cloud_backup_page.dart';
 import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:typed_data';
@@ -1103,6 +1104,19 @@ class _InpaintingPageState extends State<InpaintingPage>
         backgroundColor: theme.colorScheme.background,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'MEGA cloud backup',
+            icon: const Icon(Icons.cloud_upload_outlined),
+            onPressed: (isGenerating || isModelLoading)
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CloudBackupPage(),
+                      ),
+                    );
+                  },
+          ),
           IconButton(
             tooltip: 'Generation history',
             icon: const Icon(Icons.history),
