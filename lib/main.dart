@@ -20,6 +20,7 @@ import 'canny_processor.dart';
 import 'scribble2img_page.dart';
 import 'outpainting_page.dart';
 import 'image_processing_utils.dart'; // Import the new utility
+import 'pixel_performance_monitor.dart';
 
 void main() {
   // Ensure Flutter bindings are initialized
@@ -237,6 +238,8 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   StableDiffusionProcessor? _processor;
   Image? _generatedImage;
   bool _isGeneratedImageVisible = true;
+  final Stopwatch _generationStopwatch = Stopwatch();
+  double? _stepsPerSecond;
   bool isModelLoading = false;
   bool isGenerating = false;
   // Status messages
@@ -541,6 +544,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       },
       onProgress: (progress) {
         setState(() {
+          final elapsedMicros = _generationStopwatch.elapsedMicroseconds;
+          _stepsPerSecond = elapsedMicros > 0
+              ? progress.step * 1000000 / elapsedMicros
+              : null;
           this.progress = progress.progress;
           status =
               'Generating image... ${(progress.progress * 100).toInt()}% • Step ${progress.step}/${progress.totalSteps} • ${progress.time.toStringAsFixed(1)}s';
@@ -563,6 +570,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
 
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
 
+      _generationStopwatch.stop();
       setState(() {
         isGenerating = false;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
@@ -607,6 +615,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
 
       // Handle generation-specific errors separately if needed
       if (errorType == 'generationError') {
+        _generationStopwatch.stop();
         status = 'Generation failed: $errorMessage';
         isGenerating = false; // Stop generation indicator
       } else {
@@ -676,6 +685,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       progress = 0; // Reset progress
       _generatedImage = null; // Clear generated image
       _isGeneratedImageVisible = true; // Reset preview visibility
+      _generationStopwatch
+        ..stop()
+        ..reset();
+      _stepsPerSecond = null;
       _generationLogs = []; // Clear logs
       _showLogsButton = false; // Hide log button
 
@@ -1335,7 +1348,12 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                 ),
               ],
             ),
-            const SizedBox(height: 16), // Spacing after backend dropdown
+            const SizedBox(height: 12), // Spacing after backend dropdown
+            PixelPerformanceMonitor(
+              isGenerating: isGenerating,
+              stepsPerSecond: _stepsPerSecond,
+            ),
+            const SizedBox(height: 8),
             // --- Model Loading Row ---
             Row(
               children: [
@@ -3351,6 +3369,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                         _loadingErrorTimer?.cancel();
                       });
                     }
+                    _generationStopwatch
+                      ..reset()
+                      ..start();
+                    _stepsPerSecond = null;
                     setState(() {
                       isGenerating = true;
                       // _modelError = ''; // Replaced by _loadingError logic
