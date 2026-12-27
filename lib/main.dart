@@ -3227,6 +3227,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                 ],
                               ),
                             ),
+                            ),
                             if (useCanny && _cannyImage != null) ...[
                               const SizedBox(height: 16),
                               const Text('Canny Edge Detection Result',
