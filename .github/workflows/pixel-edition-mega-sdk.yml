@@ -37,7 +37,7 @@ jobs:
       - name: Install native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool pkg-config swig wget curl unzip zip
+          sudo apt-get install -y build-essential make autoconf autoconf-archive automake libtool libtool-bin pkg-config swig wget curl unzip zip
 
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
