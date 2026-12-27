@@ -476,7 +476,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   }
 
   void _initializeProcessor(String modelPath, bool useFlashAttention,
-      SDType modelType, Schedule schedule, int cpuThreads) {
+      SDType modelType, Schedule schedule, [int cpuThreads = 0]) {
     setState(() {
       isModelLoading = true;
       _cpuThreads = cpuThreads;
