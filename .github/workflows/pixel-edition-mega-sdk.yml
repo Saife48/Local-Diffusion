@@ -1,0 +1,87 @@
+name: Pixel Edition MEGA SDK ARM64 Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - pixel-edition
+    paths:
+      - "scripts/build_mega_android_sdk.sh"
+      - ".github/workflows/pixel-edition-mega-sdk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixel-edition-mega-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-mega-sdk-arm64:
+    name: Build official MEGA SDK for Android ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out Pixel Edition
+        uses: actions/checkout@v6
+        with:
+          ref: pixel-edition
+
+      - name: Set up Java for MEGA binding generation
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config swig wget curl unzip zip
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.1.12297006 cmake;3.31.1"
+
+      - name: Cache the staged ARM64 SDK
+        id: mega-cache
+        uses: actions/cache@v4
+        with:
+          path: android/app/src/main/mega-sdk
+          key: mega-sdk-v10.23.0-arm64-ndk27.1.12297006-v1
+
+      - name: Build MEGA SDK from official source
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+          NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/27.1.12297006
+          MEGA_SDK_DIR: ${{ runner.temp }}/mega-sdk-v10.23.0
+          VCPKG_ROOT: ${{ runner.temp }}/vcpkg
+        run: bash scripts/build_mega_android_sdk.sh
+
+      - name: Verify staged SDK files
+        run: |
+          set -euo pipefail
+          test -s android/app/src/main/mega-sdk/jniLibs/arm64-v8a/libmega.so
+          test -s android/app/src/main/mega-sdk/java/nz/mega/sdk/MegaApiJava.java
+          test -s android/app/src/main/mega-sdk/java/nz/mega/sdk/MegaApiAndroid.java
+          file android/app/src/main/mega-sdk/jniLibs/arm64-v8a/libmega.so
+          sha256sum android/app/src/main/mega-sdk/jniLibs/arm64-v8a/libmega.so
+
+      - name: Package SDK proof artifact
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          (cd android/app/src/main && zip -qr "${GITHUB_WORKSPACE}/dist/MEGA-SDK-Android-ARM64-v10.23.0.zip" mega-sdk assets/licenses/MEGA-SDK-LICENSE.txt)
+          unzip -t dist/MEGA-SDK-Android-ARM64-v10.23.0.zip
+
+      - name: Upload SDK proof artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEGA-SDK-Android-ARM64-v10.23.0
+          path: dist/MEGA-SDK-Android-ARM64-v10.23.0.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
