@@ -3725,7 +3725,7 @@ class _InpaintingPageState extends State<InpaintingPage>
                     strength = readDouble('strength', strength);
                     controlStrength = readDouble('controlStrength', controlStrength);
                     _invertMask = (values['invertMask'] as bool?) ?? _invertMask;
-                    maskFeatherRadius = readInt('maskFeatherRadius', maskFeatherRadius).clamp(0, 24);
+                    maskFeatherRadius = readInt('maskFeatherRadius', maskFeatherRadius).clamp(0, 24).toInt();
                   });
               },
             ),
