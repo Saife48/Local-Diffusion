@@ -71,6 +71,12 @@ jobs:
           export ANDROID_NDK_HOME="${NDK_ROOT}"
           bash scripts/build_mega_android_sdk.sh
 
+      - name: Stage MEGA SDK license notice
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets/licenses
+          cp android/app/src/main/mega-sdk/MEGA-SDK-LICENSE.txt android/app/src/main/assets/licenses/MEGA-SDK-LICENSE.txt
+
       - name: Set up Java for Flutter Android build
         uses: actions/setup-java@v6
         with:
