@@ -128,6 +128,7 @@ class StableDiffusionProcessor {
   final int? controlImageHeight;
   final double controlStrength;
   final bool isDiffusionModelType; // Added flag for model type
+  final int cpuThreads; // 0 preserves the original automatic native default
 
   late Isolate _sdIsolate;
   late SendPort _sdSendPort;
@@ -176,6 +177,7 @@ class StableDiffusionProcessor {
     this.controlImageHeight,
     this.controlStrength = 0.9,
     required this.isDiffusionModelType, // Added parameter
+    this.cpuThreads = 0,
   }) {
     _initializeIsolate();
   }
@@ -246,6 +248,7 @@ class StableDiffusionProcessor {
             'vaeTiling': vaeTiling,
             'controlNetPath': controlNetPath,
             'isDiffusionModelType': isDiffusionModelType, // Pass the flag
+            'cpuThreads': cpuThreads,
           });
         } else if (message is Map) {
           switch (message['type']) {
@@ -413,6 +416,11 @@ class StableDiffusionProcessor {
                   message['controlNetPath']?.toString().toNativeUtf8() ??
                       emptyUtf8;
 
+              final configuredThreads = (message['cpuThreads'] as int?) ?? 0;
+              final nThreads = configuredThreads > 0
+                  ? configuredThreads
+                  : FFIBindings.getCores() * 2;
+
               ctx = FFIBindings.newSdCtx(
                 modelPathUtf8, // 1
                 clipLPathUtf8, // 2
@@ -428,7 +436,7 @@ class StableDiffusionProcessor {
                 false, // 12 vae_decode_only (Assuming false, make configurable if needed)
                 message['vaeTiling'], // 13
                 false, // 14 free_params_immediately
-                FFIBindings.getCores() * 2, // 15 n_threads
+                nThreads, // 15 n_threads
                 mapModelTypeToIndex(
                     SDType.values[message['modelType']]), // 16 wtype
                 0, // 17 rng_type (STD_DEFAULT_RNG)
