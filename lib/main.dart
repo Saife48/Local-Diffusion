@@ -1318,7 +1318,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ),
             ),
             // --- Backend Selection Row ---
-            Row(
+            SettingHelp(
+              message: 'The backend selects which compute implementation runs inference. CPU is the reliable starting point. Vulkan and OpenCL support depends on the device and build; a visible backend option does not guarantee acceleration on Mali.',
+              child: Row(
               children: [
                 const Text('Backend:'),
                 const SizedBox(width: 8),
@@ -1391,6 +1393,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                   ),
                 ),
               ],
+            ),
             ),
             const SizedBox(height: 12), // Spacing after backend dropdown
             PixelPerformanceMonitor(
@@ -1595,7 +1598,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                 ),
                 const SizedBox(width: 8),
                 // Update the TAESD checkbox onChanged handler:
-                ShadCheckbox(
+                SettingHelp(
+                  message: 'TAESD is a tiny autoencoder used to decode latents faster and with less memory than a full VAE. It can change fine image details; compare results with it on and off for your model.',
+                  child: ShadCheckbox(
                   value: useTAESD,
                   onChanged: (isModelLoading || isGenerating)
                       ? null
@@ -1620,6 +1625,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                           });
                         },
                   label: const Text('Use TAESD'),
+                  ),
                 ),
               ],
             ),
@@ -1817,12 +1823,15 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                         Padding(
                           padding: const EdgeInsets.only(
                               top: 8.0, bottom: 16.0), // Adjusted padding
+                          child: SettingHelp(
+                          message: 'Use this only when the selected file is a standalone diffusion model rather than a complete checkpoint. Most ordinary one-file checkpoints should leave this off.',
                           child: ShadSwitch(
                             value: _isDiffusionModelType,
                             onChanged: (v) =>
                                 setState(() => _isDiffusionModelType = v),
                             label:
                                 const Text('Standalone Model'), // Renamed label
+                          ),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -2541,8 +2550,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                               ),
                             ),
                             const SizedBox(width: 8),
-                            ShadCheckbox(
-                              value: useVAE,
+                            SettingHelp(
+                              message: 'Enable the separately loaded VAE when you want to use that decoder instead of the model default. Only enable this after loading a compatible VAE for the checkpoint.',
+                              child: ShadCheckbox(
+                                value: useVAE,
                               onChanged: (isModelLoading || isGenerating)
                                   ? null
                                   : (bool v) {
@@ -2573,6 +2584,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                       });
                                     },
                               label: const Text('Use VAE'),
+                              ),
                             ),
                           ],
                         ),
@@ -2616,8 +2628,10 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Moved VAE Tiling Checkbox
-                        ShadCheckbox(
-                          value: useVAETiling,
+                        SettingHelp(
+                          message: 'VAE tiling decodes the image in smaller tiles to reduce peak memory use. This is useful on phones and for larger images, but can add processing overhead and sometimes visible tile differences.',
+                          child: ShadCheckbox(
+                            value: useVAETiling,
                           onChanged: (isModelLoading || isGenerating)
                               ? null
                               : (bool v) {
@@ -2644,6 +2658,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                   });
                                 },
                           label: const Text('VAE Tiling'),
+                          ),
                         ),
                         const SizedBox(height: 16),
 
