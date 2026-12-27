@@ -445,7 +445,7 @@ class _OutpaintingPageState extends State<OutpaintingPage>
       setState(() {
         isGenerating = false;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
-        _isGeneratedImageVisible = true;// Update status using the extracted time
+        _isGeneratedImageVisible = true;
         status = generationTime != null
             ? 'Generation completed in $generationTime'
             : 'Generation complete';
