@@ -57,8 +57,11 @@ class _PixelPerformanceMonitorState extends State<PixelPerformanceMonitor> {
         if (old == null || entry.value.length < 4) continue;
         final now = entry.value;
         final count = now.length < old.length ? now.length : old.length;
+        // Linux /proc/stat's last two counters are guest times already
+        // included in user/nice. Exclude them to avoid double-counting.
+        final counterCount = count > 8 ? 8 : count;
         var oldTotal = 0, newTotal = 0;
-        for (var i = 0; i < count; i++) {
+        for (var i = 0; i < counterCount; i++) {
           oldTotal += old[i];
           newTotal += now[i];
         }
