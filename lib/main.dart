@@ -3139,7 +3139,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                             ),
                             const SizedBox(height: 16),
                             // Dropdown for Crop/Resize
-                            Row(
+                            SettingHelp(
+                              message: 'Choose how the reference image is fitted to the generation dimensions. Resize fits the full image but may change proportions; Crop keeps proportions but may cut off edges.',
+                              child: Row(
                               children: [
                                 const Text('Reference Handling:'),
                                 const SizedBox(width: 8),
@@ -3167,9 +3169,12 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                 ),
                               ],
                             ),
+                            ),
                             const SizedBox(height: 16),
                             // Left-aligned checkbox for "Use Canny"
-                            Align(
+                            SettingHelp(
+                              message: 'Canny detects strong edges in the reference image and sends the resulting outline to ControlNet. It helps preserve contours and layout, but requires a compatible edge/Canny ControlNet model.',
+                              child: Align(
                               alignment: Alignment.centerLeft,
                               child: Row(
                                 children: [
@@ -3228,9 +3233,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                             ],
                           ], // End of always shown block
                           const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              const Text('Control Strength'),
+                          SettingHelp(
+                            message: 'Controls how strongly ControlNet follows the reference or edge map. Lower values give the text prompt more freedom; higher values preserve the reference structure more strongly.',
+                            child: Row(
+                              children: [
+                                const Text('Control Strength'),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: ShadSlider(
@@ -3243,7 +3250,8 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                 ),
                               ),
                               Text(controlStrength.toStringAsFixed(2)),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
