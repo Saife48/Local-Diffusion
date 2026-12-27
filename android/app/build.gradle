@@ -85,7 +85,8 @@ android {
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName "V${flutterVersionName}"
-        manifestPlaceholders = [megaAppKey: (System.getenv("MEGA_APP_KEY") ?: "")]
+        // Preserve Flutter-managed placeholders such as applicationName.
+        manifestPlaceholders += [megaAppKey: (System.getenv("MEGA_APP_KEY") ?: "")]
     }
 
     signingConfigs {
