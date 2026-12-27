@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'cloud_backup_client.dart';
@@ -19,6 +21,7 @@ class _CloudBackupPageState extends State<CloudBackupPage> {
   bool _hidePassword = true;
   String? _notice;
   bool _noticeIsError = false;
+  Timer? _restoreTimer;
 
   bool get _configured => _state['configured'] == true;
   bool get _signedIn => _state['signedIn'] == true;
@@ -31,10 +34,14 @@ class _CloudBackupPageState extends State<CloudBackupPage> {
   void initState() {
     super.initState();
     _refresh();
+    _restoreTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (mounted && _restoring) _refresh();
+    });
   }
 
   @override
   void dispose() {
+    _restoreTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
