@@ -2732,7 +2732,9 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                         const SizedBox(height: 16),
 
                         // Clip Skip Slider
-                        Row(
+                        SettingHelp(
+                  message: 'Clip Skip changes how the text encoder interprets the prompt. It is model-dependent; keep the default unless the checkpoint recommends another value.',
+                  child: Row(
                           children: [
                             const Text('Clip Skip'),
                             const SizedBox(width: 8),
@@ -2748,10 +2750,13 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                             Text(clipSkip.toInt().toString()),
                           ],
                         ),
+                ),
                         const SizedBox(height: 16),
 
                         // Eta Slider
-                        Row(
+                        SettingHelp(
+                  message: 'Eta adds stochasticity for samplers that use it. Some sampling methods ignore Eta; leave it at zero unless your sampler documentation says otherwise.',
+                  child: Row(
                           children: [
                             const Text('Eta'),
                             const SizedBox(width: 8),
@@ -2767,10 +2772,13 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                             Text(eta.toStringAsFixed(2)),
                           ],
                         ),
+                ),
                         const SizedBox(height: 16),
 
                         // Guidance Slider
-                        Row(
+                        SettingHelp(
+                  message: 'Guidance controls how strongly the text prompt conditions sampling. High values can cause harsh or unnatural results; the useful range depends on the model.',
+                  child: Row(
                           children: [
                             const Text('Guidance'),
                             const SizedBox(width: 8),
@@ -2786,10 +2794,13 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                             Text(guidance.toStringAsFixed(2)),
                           ],
                         ),
+                ),
                         const SizedBox(height: 16),
 
                         // SLG Scale Slider
-                        Row(
+                        SettingHelp(
+                  message: 'Skip Layer Guidance modifies selected transformer layers during sampling. It is architecture-dependent and often unnecessary for SD 1.5 or SDXL. Keep it at zero unless supported.',
+                  child: Row(
                           children: [
                             const Text('SLG Scale'),
                             const SizedBox(width: 8),
@@ -2805,10 +2816,13 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                             Text(slgScale.toStringAsFixed(2)),
                           ],
                         ),
+                ),
                         const SizedBox(height: 16),
 
                         // Skip Layers Text Field
-                        Column(
+                        SettingHelp(
+                  message: 'Optional comma-separated transformer layer indexes for Skip Layer Guidance. Only relevant for architectures that support SLG when its scale is enabled.',
+                  child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             ShadInput(
@@ -2846,10 +2860,13 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                               ),
                           ],
                         ),
+                ),
                         const SizedBox(height: 16),
 
                         // Skip Layer Start Slider
-                        Row(
+                        SettingHelp(
+                  message: 'The fraction of the sampling process where Skip Layer Guidance begins. It matters only when SLG is supported and enabled.',
+                  child: Row(
                           children: [
                             const Text('Skip Layer Start'),
                             const SizedBox(width: 8),
@@ -2869,10 +2886,13 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                             Text(skipLayerStart.toStringAsFixed(2)),
                           ],
                         ),
+                ),
                         const SizedBox(height: 16),
 
                         // Skip Layer End Slider
-                        Row(
+                        SettingHelp(
+                  message: 'The fraction of the sampling process where Skip Layer Guidance stops. It should remain greater than the start value.',
+                  child: Row(
                           children: [
                             const Text('Skip Layer End'),
                             const SizedBox(width: 8),
@@ -2892,6 +2912,7 @@ class _Img2ImgPageState extends State<Img2ImgPage>
                             Text(skipLayerEnd.toStringAsFixed(2)),
                           ],
                         ),
+                ),
                       ],
                     ),
                   ),
