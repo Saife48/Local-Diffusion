@@ -17,6 +17,14 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - A new generation automatically shows its result.
 - Clearing/resetting app state restores preview visibility.
 
+### Saved Text-to-Image presets
+- Added a save/load panel for generation settings.
+- Presets store sampler, CFG, steps, resolution, seed, ETA, guidance, SLG values, clip skip and ControlNet strength.
+- Presets are stored in app-private support storage; no extra storage permission is required.
+- Prompt and negative prompt text are deliberately excluded.
+- Each preset records the model filename as a reminder; loading a preset never changes the currently loaded model.
+- Saving a preset with the same name replaces the previous preset of that name.
+
 ### Contextual setting help
 - Added a reusable information button beside generation and editing settings.
 - Tapping the icon expands a short explanation directly below the relevant control.
@@ -42,10 +50,10 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - CPU utilization is observational only. CPU affinity, governors, frequencies, GPU clocks and thermal limits are not changed.
 - The configurable thread-count option passes `n_threads` to the existing native context initializer. Its effect must be benchmarked on-device; more threads are not guaranteed to be faster.
 - This repository contains prebuilt ARM64 native shared libraries under `android/app/src/main/jniLibs/arm64-v8a`. No native C++ engine source/build tree was found in the checked repository paths, so Tensor G2-specific native compiler or Vulkan changes are not included yet.
-- The new monitor, preview control, CPU thread selector and contextual help UI require compilation and on-device testing on the Pixel 7 Pro.
+- The read-only monitor, preview control, CPU thread selector, contextual help UI and Text-to-Image presets compile in the latest ARM64 build. All still require on-device functional and performance testing on the Pixel 7 Pro.
 
 ## Validation status
 
 - Source changes are committed to `pixel-edition`.
 - GitHub Actions workflow added for an ARM64 release APK.
-- An earlier ARM64 baseline APK build succeeded (Actions run 52104755607). The later help-system changes are being validated in a new build and are not considered tested until that run succeeds.
+- Latest ARM64 APK build succeeded: GitHub Actions run 52108288381; artifact ID 17975298259. This confirms Flutter/Android compilation and artifact upload, not runtime correctness or performance.
