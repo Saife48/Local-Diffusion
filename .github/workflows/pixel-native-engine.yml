@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y ninja-build libvulkan-dev spirv-headers
+          sudo apt-get install -y ninja-build libvulkan-dev spirv-headers patchelf
           bash native/stable-diffusion.cpp/scripts/ci-vulkan.sh install "$RUNNER_TEMP/glslc"
 
       - name: Build CPU and Vulkan variants for Android ARM64
@@ -100,6 +100,10 @@ jobs:
             fi
 
             cp "$SD_LIBRARY" "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so"
+            # The app already ships a legacy libstable-diffusion.so. Give V2 a unique ELF SONAME
+            # so Android does not accidentally reuse the legacy library when both are loaded.
+            V2_SONAME="libpixel-stable-diffusion-v2-$BACKEND.so"
+            patchelf --set-soname "$V2_SONAME" "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so"
             find "$BUILD_DIR" -type f -name '*.so' ! -path "$SD_LIBRARY" -exec cp -t "$DIST_DIR/lib" {} +
             cp "$SOURCE/include/stable-diffusion.h" "$DIST_DIR/"
             cp "$SOURCE/LICENSE" "$DIST_DIR/licenses/stable-diffusion.cpp-LICENSE"
@@ -116,6 +120,8 @@ jobs:
             done
             readelf -h "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" | grep -q AArch64
             readelf -d "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/dynamic-dependencies.txt"
+            grep -F "Library soname: [$V2_SONAME]" "$DIST_DIR/dynamic-dependencies.txt"
+            grep -E "\\[(RUNPATH|RPATH)\\].*\\$ORIGIN" "$DIST_DIR/dynamic-dependencies.txt"
 
             cat > "$DIST_DIR/BUILD-INFO.txt" <<EOF
           Pixel Edition experimental native engine
@@ -126,6 +132,7 @@ jobs:
           Upstream repository: https://github.com/leejet/stable-diffusion.cpp
           Upstream commit: 400a53052b71177602590abfb33f8a39829d7d0a
           C API: opaque-options / tensor-results API
+          Unique ELF SONAME: $V2_SONAME (keeps legacy libstable-diffusion.so isolated)
           CPU variants: GGML runtime-dispatched CPU backends
           KleidiAI: enabled
           OpenMP: disabled; GGML native thread pool is used
