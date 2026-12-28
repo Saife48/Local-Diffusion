@@ -1,4 +1,4 @@
-name: Pixel Edition Android APK
+name: Pixel Edition V2 Experimental Android APK
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pixel-edition-${{ github.ref }}
+  group: pixel-v2-experimental-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -122,25 +122,48 @@ jobs:
           VERSION_LINE="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
           APP_VERSION="${VERSION_LINE%%+*}"
           APP_VERSION_LABEL="V${APP_VERSION}"
-          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-${APP_VERSION_LABEL}-arm64"
+          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-V2-Experimental-${APP_VERSION_LABEL}-arm64"
 
           mkdir -p dist
           APK_PATH="dist/${ARTIFACT_STEM}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
 
           unzip -t "$APK_PATH" >/dev/null
+          # Refuse to upload an APK that could replace the stable V1.4.0 app.
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS="$(find "$ANDROID_SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          if [[ ! -x "$AAPT" || ! -x "$APKSIGNER" ]]; then
+            echo "::error::Android aapt/apksigner tools were not found."
+            exit 1
+          fi
+          PACKAGE_ID="$("$AAPT" dump badging "$APK_PATH" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          EXPECTED_PACKAGE_ID="com.saife48.localdiffusion.pixelized.experimental"
+          if [[ "$PACKAGE_ID" != "$EXPECTED_PACKAGE_ID" ]]; then
+            echo "::error::Unexpected APK package ID: $PACKAGE_ID (expected $EXPECTED_PACKAGE_ID)"
+            exit 1
+          fi
+          "$APKSIGNER" verify "$APK_PATH"
+          echo "Verified experimental package ID: $PACKAGE_ID"
           (cd dist && sha256sum "${ARTIFACT_STEM}.apk" > "${ARTIFACT_STEM}.apk.sha256")
 
           cat > dist/INSTALL.txt <<EOF
-          Local Diffusion Pixel Edition
+          Local Diffusion Pixel Edition V2 Experimental
           Version: ${APP_VERSION_LABEL}
           Architecture: Android ARM64
+          Package ID: com.saife48.localdiffusion.pixelized.experimental
           Signing: Persistent Pixel Edition release key (update-compatible)
+          Installation: Separate app; installs alongside the stable Pixel Edition.
+          Data: Separate app-private settings, presets and generation history.
 
           1. Extract this artifact ZIP.
           2. Install the APK named ${ARTIFACT_STEM}.apk.
           3. Keep the .sha256 file if you want to verify the APK in Termux:
              sha256sum -c ${ARTIFACT_STEM}.apk.sha256
+
+          Models chosen from shared storage can still be selected by either app.
+          Android gallery output is shared media, but in-app history and settings are separate.
 
           If your file manager reports "Data error" while opening this ZIP,
           delete that incomplete download and download the complete artifact again.
