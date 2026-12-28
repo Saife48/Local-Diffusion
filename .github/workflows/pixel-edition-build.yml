@@ -1,6 +1,18 @@
 name: Pixel Edition V2 Experimental Android APK
 
 on:
+  push:
+    branches:
+      - pixel-v2-experimental
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'native_engine/**'
+      - 'scripts/build_mega_android_sdk.sh'
+      - '.github/workflows/pixel-edition-build.yml'
+      - '.github/workflows/pixel-v2-native-engine.yml'
   workflow_dispatch:
 
 permissions:
