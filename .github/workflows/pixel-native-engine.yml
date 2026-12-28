@@ -151,7 +151,7 @@ jobs:
             fi
 
             "$LLVM_BIN/llvm-nm" -D --defined-only "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/exported-symbols.txt"
-            for symbol in sd_ctx_create sd_ctx_preload_models sd_generate_image sd_result_get_image sd_tensor_data sd_list_devices sd_get_num_physical_cores sd_commit; do
+            for symbol in sd_ctx_create sd_ctx_preload_models sd_generate_image sd_result_get_image sd_tensor_data sd_list_devices sd_device_memory sd_get_system_info sd_get_num_physical_cores sd_commit; do
               if ! grep -Eq "[[:space:]]$symbol$" "$DIST_DIR/exported-symbols.txt"; then
                 echo "::error::Missing expected C API symbol: $symbol"
                 exit 1
@@ -174,6 +174,7 @@ jobs:
           Upstream repository: https://github.com/leejet/stable-diffusion.cpp
           Upstream commit: 400a53052b71177602590abfb33f8a39829d7d0a
           C API: opaque-options / tensor-results API
+          Device diagnostics: sd_get_system_info and sd_device_memory
           Unique ELF SONAME: $V2_SONAME (keeps legacy libstable-diffusion.so isolated)
           CPU variants: GGML runtime-dispatched CPU backends
           KleidiAI: enabled
