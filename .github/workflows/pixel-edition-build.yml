@@ -1,13 +1,6 @@
 name: Pixel Edition Android APK
 
 on:
-  # APK compilation is deliberately restricted to an explicit manual dispatch.
-  # Pushes must never create installable release builds during development.
-  push:
-    branches:
-      - pixel-edition
-    paths:
-      - 'lib/**'
   workflow_dispatch:
 
 permissions:
@@ -19,9 +12,6 @@ concurrency:
 
 jobs:
   build-android-arm64:
-    # The temporary push trigger only drains any previously queued auto-build.
-    # Only a deliberate workflow_dispatch is permitted to run the build job.
-    if: github.event_name == 'workflow_dispatch'
     name: Build Android ARM64 APK
     runs-on: ubuntu-22.04
     timeout-minutes: 120
