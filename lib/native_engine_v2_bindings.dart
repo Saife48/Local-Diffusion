@@ -43,6 +43,19 @@ final class _SdProgressOptions extends Struct {
   external _SdPreviewOptions preview;
 }
 
+final class _SdEmbedding extends Struct {
+  external Pointer<Utf8> name;
+  external Pointer<Utf8> path;
+}
+
+final class _SdLora extends Struct {
+  @Bool()
+  external bool isHighNoise;
+  @Float()
+  external double multiplier;
+  external Pointer<Utf8> path;
+}
+
 /// Isolated bindings for the pinned opaque-options stable-diffusion.cpp API.
 /// The packaged V2 native library requires Android API 28 or newer.
 /// Never pass this library to the legacy FFIBindings class.
@@ -115,6 +128,16 @@ class NativeEngineV2 {
     _setBool = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Utf8>, Bool),
         int Function(Pointer<Void>, Pointer<Utf8>, bool)>('sd_opt_set_bool');
+    _setLoras = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<_SdLora>, UintPtr),
+        int Function(Pointer<Void>, Pointer<Utf8>, Pointer<_SdLora>, int)>(
+      'sd_opt_set_loras',
+    );
+    _setEmbeddings = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<_SdEmbedding>, UintPtr),
+        int Function(Pointer<Void>, Pointer<Utf8>, Pointer<_SdEmbedding>, int)>(
+      'sd_opt_set_embeddings',
+    );
     _setTensor = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Void>),
         int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Void>)>(
@@ -218,6 +241,8 @@ class NativeEngineV2 {
   late final int Function(Pointer<Void>, Pointer<Utf8>, int) _setInt;
   late final int Function(Pointer<Void>, Pointer<Utf8>, double) _setFloat;
   late final int Function(Pointer<Void>, Pointer<Utf8>, bool) _setBool;
+  late final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<_SdLora>, int) _setLoras;
+  late final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<_SdEmbedding>, int) _setEmbeddings;
   late final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Void>) _setTensor;
   late final Pointer<Void> Function(int, int, Pointer<Int64>, Pointer<Void>, int) _tensorCreate;
   late final void Function(Pointer<Void>) _tensorFree;
@@ -330,6 +355,66 @@ class NativeEngineV2 {
     }
   }
 
+  /// Set the model's textual-inversion embedding list. The native options
+  /// object copies names and paths before this helper releases its temporary data.
+  void _putEmbeddings(
+    Pointer<Void> options,
+    List<NativeEngineV2Embedding> embeddings,
+  ) {
+    if (embeddings.isEmpty) return;
+    final key = _str('embeddings');
+    final values = calloc<_SdEmbedding>(embeddings.length);
+    try {
+      for (var i = 0; i < embeddings.length; i++) {
+        final embedding = embeddings[i];
+        if (embedding.name.trim().isEmpty || embedding.path.trim().isEmpty) {
+          throw ArgumentError('Embedding name and path cannot be empty.');
+        }
+        values[i]
+          ..name = _str(embedding.name)
+          ..path = _str(embedding.path);
+      }
+      _check(
+        'Set textual-inversion embeddings',
+        _setEmbeddings(options, key, values, embeddings.length),
+      );
+    } finally {
+      for (var i = 0; i < embeddings.length; i++) {
+        if (values[i].name.address != 0) calloc.free(values[i].name);
+        if (values[i].path.address != 0) calloc.free(values[i].path);
+      }
+      calloc.free(values);
+      calloc.free(key);
+    }
+  }
+
+  /// Set per-request LoRA weights. The native options object copies paths
+  /// and values, so the temporary strings and descriptors can be freed.
+  void _putLoras(Pointer<Void> options, List<NativeEngineV2Lora> loras) {
+    if (loras.isEmpty) return;
+    final key = _str('loras');
+    final values = calloc<_SdLora>(loras.length);
+    try {
+      for (var i = 0; i < loras.length; i++) {
+        final lora = loras[i];
+        if (lora.path.trim().isEmpty || !lora.multiplier.isFinite) {
+          throw ArgumentError('LoRA path must be non-empty and multiplier finite.');
+        }
+        values[i]
+          ..isHighNoise = lora.isHighNoise
+          ..multiplier = lora.multiplier
+          ..path = _str(lora.path);
+      }
+      _check('Set LoRA weights', _setLoras(options, key, values, loras.length));
+    } finally {
+      for (var i = 0; i < loras.length; i++) {
+        if (values[i].path.address != 0) calloc.free(values[i].path);
+      }
+      calloc.free(values);
+      calloc.free(key);
+    }
+  }
+
   /// Create a native U8 image tensor, set it on the options object, then
   /// release the caller's tensor reference. The options object retains it.
   void _putImageTensor(
@@ -409,6 +494,7 @@ class NativeEngineV2 {
     bool flashAttention = false,
     bool diffusionFlashAttention = false,
     SendPort? progressPort,
+    List<NativeEngineV2Embedding> embeddings = const [],
     bool preloadModels = true,
   }) {
     if (modelPath.trim().isEmpty) {
@@ -510,6 +596,7 @@ class NativeEngineV2 {
       if (diffusionFlashAttention) {
         _putBool(options, 'diffusion_flash_attn', true);
       }
+      _putEmbeddings(options, embeddings);
       final status = _ctxCreate(options, out);
       if (status != 0) _fail('Create model context', status);
       context = out.value;
@@ -556,6 +643,7 @@ class NativeEngineV2 {
     double? cacheErrorDecayRate,
     bool? cacheUseRelativeThreshold,
     bool? cacheResetErrorOnCompute,
+    List<NativeEngineV2Lora> loras = const [],
     Uint8List? initImageData,
     int? initImageWidth,
     int? initImageHeight,
@@ -615,6 +703,7 @@ class NativeEngineV2 {
     Pointer<Void> result = nullptr;
     try {
       _putString(options, 'prompt', prompt);
+      _putLoras(options, loras);
       if (negativePrompt.isNotEmpty) {
         _putString(options, 'negative_prompt', negativePrompt);
       }
@@ -770,6 +859,24 @@ class NativeEngineV2 {
   }
 }
 
+class NativeEngineV2Embedding {
+  const NativeEngineV2Embedding({required this.name, required this.path});
+  final String name;
+  final String path;
+}
+
+class NativeEngineV2Lora {
+  const NativeEngineV2Lora({
+    required this.path,
+    this.multiplier = 0.7,
+    this.isHighNoise = false,
+  });
+
+  final String path;
+  final double multiplier;
+  final bool isHighNoise;
+}
+
 class NativeEngineV2Device {
   const NativeEngineV2Device({required this.name, required this.description});
   final String name;
@@ -863,11 +970,13 @@ class NativeEngineV2Context {
     int? controlImageHeight,
     double controlStrength = 0.9,
     String? controlType,
+    List<NativeEngineV2Lora> loras = const [],
   }) {
     _ensureOpen();
     return _engine._generate(
       _context,
       prompt: prompt,
+      loras: loras,
       negativePrompt: negativePrompt,
       width: width,
       height: height,
@@ -922,11 +1031,13 @@ class NativeEngineV2Context {
     double controlStrength = 0.9,
     String? controlType,
     bool vaeTiling = false,
+    List<NativeEngineV2Lora> loras = const [],
   }) {
     _ensureOpen();
     return _engine._generate(
       _context,
       prompt: prompt,
+      loras: loras,
       negativePrompt: negativePrompt,
       width: width,
       height: height,
@@ -978,6 +1089,7 @@ class NativeEngineV2Context {
     double controlStrength = 0.9,
     String? controlType,
     bool vaeTiling = false,
+    List<NativeEngineV2Lora> loras = const [],
   }) {
     _ensureOpen();
     final mask = maskImageData ??
@@ -990,6 +1102,7 @@ class NativeEngineV2Context {
     return _engine._generate(
       _context,
       prompt: prompt,
+      loras: loras,
       negativePrompt: negativePrompt,
       width: width,
       height: height,
@@ -1045,12 +1158,14 @@ class NativeEngineV2Context {
     double controlStrength = 0.9,
     String? controlType,
     bool vaeTiling = false,
+    List<NativeEngineV2Lora> loras = const [],
   }) {
     return generateInpainting(
       initImageData: paddedImageData,
       initImageWidth: paddedWidth,
       initImageHeight: paddedHeight,
       prompt: prompt,
+      loras: loras,
       negativePrompt: negativePrompt,
       width: width,
       height: height,
