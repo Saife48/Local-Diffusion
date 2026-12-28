@@ -1,6 +1,10 @@
 # Native engine V2 FFI migration plan
 
-Status: design/source mapping only. The V2 API is not connected to the Flutter app yet.
+Status: isolated Text-to-Image Dart FFI adapter added in source; not connected to the production app. Native build, static analysis, runtime validation and device testing are pending.
+
+## Implemented first adapter milestone
+
+The file lib/native_engine_v2_bindings.dart contains a separate NativeEngineV2 binding for the pinned opaque-options/tensor-results ABI. It can open a separately packaged V2 library, create a lazy model context, configure basic Text-to-Image settings, copy result tensor bytes into Dart-owned memory before freeing the result, and close the context explicitly. Generation must run on a worker isolate. It is not imported by the production app, does not replace the legacy engine, and must not be used until the native library build and Flutter analyzer pass. Progress callbacks, cancellation, edit modes, ControlNet, PhotoMaker/DGL, output orientation checks and runtime library packaging remain future work.
 
 Pinned engine source: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/tree/400a53052b71177602590abfb33f8a39829d7d0a)
 
