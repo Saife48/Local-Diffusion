@@ -59,7 +59,7 @@ The V2 Vulkan memory profile now requests:
 - `segmented_compute=auto`: preserve the engine's memory-aware default rather than forcing per-segment GPU submissions. Forced segmentation can be slower when a monolithic graph already fits.
 - VAE tiling remains enabled for the current memory-saver profile. It reduces VAE peak memory but may add time; direct VAE convolution remains opt-in.
 
-The isolated FFI now exposes `sd_device_memory` and `sd_get_system_info` for diagnostics. Backend memory values may be estimates when Vulkan does not expose `VK_EXT_memory_budget`; they are not GPU utilization counters.
+The isolated FFI exposes `sd_device_memory` and `sd_get_system_info` for diagnostics. Backend memory values may be estimates when Vulkan does not expose `VK_EXT_memory_budget`; they are not GPU utilization counters. The Dart adapter currently registers only the synchronous per-context progress callback. It deliberately does not register `sd_set_log_callback`: a Dart `Pointer.fromFunction` callback must not be invoked on the native output thread. Errors are surfaced through status codes and `sd_get_last_error`; native log forwarding is deferred until a thread-safe copied-message bridge is implemented.
 
 ### What “95% utilization” means
 

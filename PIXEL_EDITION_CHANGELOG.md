@@ -5,6 +5,7 @@
 - Added Android API-level gating, V2 library-open/model-load fallback to Legacy CPU, and V2 Vulkan-to-V2 CPU retry.
 - Added explicit legacy-to-V2 sampler, scheduler and GGUF quantization mappings plus unit tests.
 - Added V2 image buffer conversion tests and a dedicated experimental gallery album.
+- Deferred V2 native log callback registration until a thread-safe Dart/native relay is available; progress callbacks and synchronous native error retrieval remain enabled.
 - Added a V2-specific MEGA backup filename prefix to avoid collisions with stable app uploads.
 - Added an experimental APK workflow that automatically builds on relevant changes to `pixel-v2-experimental` and can be manually dispatched; it verifies package ID, signature, native library staging and retention of legacy CPU/Vulkan/OpenCL libraries.
 - Native V2 library loading and inference have not yet been tested on the Pixel 7 Pro; no performance improvement is claimed.
