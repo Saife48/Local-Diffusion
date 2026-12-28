@@ -38,6 +38,8 @@ jobs:
           lib/pixel_edition_preferences.dart
           lib/pixel_settings_page.dart
           lib/pixel_native_memory_policy.dart
+          lib/native_engine_v2_memory_profile.dart
+          lib/native_engine_v2_bindings.dart
           lib/stable_diffusion_processor.dart
           lib/img2img_processor.dart
           test/pixel_native_memory_policy_test.dart
@@ -49,6 +51,8 @@ jobs:
         run: >-
           flutter analyze
           lib/pixel_native_memory_policy.dart
+          lib/native_engine_v2_memory_profile.dart
+          lib/native_engine_v2_bindings.dart
           test/pixel_native_memory_policy_test.dart
 
       - name: Test Vulkan memory policy

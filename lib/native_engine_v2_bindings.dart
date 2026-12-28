@@ -1,6 +1,7 @@
 import 'dart:ffi';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'pixel_native_memory_policy.dart';
 
 import 'package:ffi/ffi.dart';
 
@@ -553,6 +554,8 @@ class NativeEngineV2 {
     String? paramsBackend,
     bool flashAttention = false,
     bool diffusionFlashAttention = false,
+    bool lowMemoryVulkanProfile = true,
+    bool directVaeConvolution = false,
     SendPort? progressPort,
     List<NativeEngineV2Embedding> embeddings = const [],
     bool preloadModels = true,
@@ -612,6 +615,11 @@ class NativeEngineV2 {
       );
     }
     final resolvedBackend = selectedDevice.name;
+    final memoryProfile = PixelNativeMemoryPolicy.resolveV2(
+      backend: resolvedBackend,
+      enabled: lowMemoryVulkanProfile,
+      directVaeConvolution: directVaeConvolution,
+    );
 
     final options = _ctxOptions();
     if (options.address == 0) {
@@ -627,6 +635,17 @@ class NativeEngineV2 {
         modelPath,
       );
       _putString(options, 'backend', resolvedBackend);
+      if (memoryProfile.useFlashAttention) {
+        // Unsupported Vulkan attention kernels fall back to ordinary attention.
+        _putString(options, 'attn_type', 'auto,diffusion=flash');
+      }
+      if (memoryProfile.useSegmentedCompute) {
+        // The pinned engine uses segmentation only when it can form a valid plan.
+        _putString(options, 'segmented_compute', 'on');
+      }
+      if (memoryProfile.useDirectVaeConvolution) {
+        _putString(options, 'conv_direct_mode', 'auto,vae=on');
+      }
       _putInt(options, 'n_threads', threads);
       if (clipLPath != null && clipLPath.isNotEmpty) {
         _putString(options, 'clip_l_path', clipLPath);
@@ -663,7 +682,12 @@ class NativeEngineV2 {
       if (context.address == 0) {
         throw StateError('sd_ctx_create returned a null context.');
       }
-      final loadedContext = NativeEngineV2Context._(this, context, resolvedBackend);
+      final loadedContext = NativeEngineV2Context._(
+        this,
+        context,
+        resolvedBackend,
+        memoryProfile.forceVaeTiling,
+      );
       if (progressPort != null) {
         _progressPort = progressPort;
         _logPort = progressPort;
@@ -1140,10 +1164,16 @@ class NativeEngineV2Device {
 
 /// Owns one V2 context. Close it when the loaded model is no longer needed.
 class NativeEngineV2Context {
-  NativeEngineV2Context._(this._engine, this._context, this.backend);
+  NativeEngineV2Context._(
+    this._engine,
+    this._context,
+    this.backend,
+    this._forceVaeTiling,
+  );
 
   final NativeEngineV2 _engine;
   final String backend;
+  final bool _forceVaeTiling;
   Pointer<Void> _context;
 
   bool get isClosed => _context.address == 0;
@@ -1256,7 +1286,7 @@ class NativeEngineV2Context {
       distilledGuidance: distilledGuidance,
       eta: eta,
       clipSkip: clipSkip,
-      vaeTiling: vaeTiling,
+      vaeTiling: vaeTiling || _forceVaeTiling,
       cacheMode: cacheMode,
       cacheThreshold: cacheThreshold,
       cacheStartPercent: cacheStartPercent,
@@ -1316,7 +1346,7 @@ class NativeEngineV2Context {
       distilledGuidance: distilledGuidance,
       eta: eta,
       clipSkip: clipSkip,
-      vaeTiling: vaeTiling,
+      vaeTiling: vaeTiling || _forceVaeTiling,
       initImageData: initImageData,
       initImageWidth: initImageWidth,
       initImageHeight: initImageHeight,
@@ -1381,7 +1411,7 @@ class NativeEngineV2Context {
       distilledGuidance: distilledGuidance,
       eta: eta,
       clipSkip: clipSkip,
-      vaeTiling: vaeTiling,
+      vaeTiling: vaeTiling || _forceVaeTiling,
       initImageData: initImageData,
       initImageWidth: initImageWidth,
       initImageHeight: initImageHeight,
@@ -1451,7 +1481,7 @@ class NativeEngineV2Context {
       controlImageHeight: controlImageHeight,
       controlStrength: controlStrength,
       controlType: controlType,
-      vaeTiling: vaeTiling,
+      vaeTiling: vaeTiling || _forceVaeTiling,
     );
   }
 

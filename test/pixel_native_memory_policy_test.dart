@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:local_diffusion/pixel_native_memory_policy.dart';
+import 'package:local_diffusion/native_engine_v2_memory_profile.dart';
 
 void main() {
   group('PixelNativeMemoryPolicy', () {
@@ -70,4 +71,56 @@ void main() {
       expect(policy.keepVaeOnCpu, isFalse);
     });
   });
+
+  group('NativeEngineV2MemoryProfile', () {
+    test('activates memory controls only on Vulkan', () {
+      final profile = NativeEngineV2MemoryProfile.resolve(
+        backend: 'Vulkan0',
+        enabled: true,
+        directVaeConvolution: false,
+      );
+
+      expect(profile.forceVaeTiling, isTrue);
+      expect(profile.useFlashAttention, isTrue);
+      expect(profile.useSegmentedCompute, isTrue);
+      expect(profile.useDirectVaeConvolution, isFalse);
+    });
+
+    test('does not alter CPU backend behavior', () {
+      final profile = NativeEngineV2MemoryProfile.resolve(
+        backend: 'CPU',
+        enabled: true,
+        directVaeConvolution: true,
+      );
+
+      expect(profile.forceVaeTiling, isFalse);
+      expect(profile.useFlashAttention, isFalse);
+      expect(profile.useSegmentedCompute, isFalse);
+      expect(profile.useDirectVaeConvolution, isFalse);
+    });
+
+    test('keeps direct VAE convolution opt-in', () {
+      final profile = NativeEngineV2MemoryProfile.resolve(
+        backend: 'Vulkan0',
+        enabled: true,
+        directVaeConvolution: true,
+      );
+
+      expect(profile.useDirectVaeConvolution, isTrue);
+    });
+
+    test('respects a disabled Vulkan memory profile', () {
+      final profile = NativeEngineV2MemoryProfile.resolve(
+        backend: 'Vulkan0',
+        enabled: false,
+        directVaeConvolution: true,
+      );
+
+      expect(profile.forceVaeTiling, isFalse);
+      expect(profile.useFlashAttention, isFalse);
+      expect(profile.useSegmentedCompute, isFalse);
+      expect(profile.useDirectVaeConvolution, isFalse);
+    });
+  });
+
 }
