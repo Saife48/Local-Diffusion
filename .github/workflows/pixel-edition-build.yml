@@ -11,7 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build-native-v2:
+    name: Build and validate V2 native engines
+    uses: ./.github/workflows/pixel-v2-native-engine.yml
+
   build-android-arm64:
+    needs: build-native-v2
     name: Build Android ARM64 APK
     runs-on: ubuntu-22.04
     timeout-minutes: 120
@@ -76,6 +81,304 @@ jobs:
           export NDK_ROOT="${ANDROID_HOME}/ndk/27.1.12297006"
           export ANDROID_NDK_HOME="${NDK_ROOT}"
           bash scripts/build_mega_android_sdk.sh
+
+      - name: Download native V2 build artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: Pixel-Native-Engines-arm64
+          path: ${{ runner.temp }}/pixel-native-engines
+
+      - name: Set up Android SDK and NDK for V2 packaging
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.1.12297006"
+
+      - name: Stage isolated V2 Vulkan engine and backend plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="${RUNNER_TEMP}/pixel-native-engines/vulkan/lib"
+          DEST="android/app/src/main/v2-jniLibs/arm64-v8a"
+          LEGACY_ROOTS=(
+            "android/app/src/main/jniLibs"
+            "android/app/src/main/mega-sdk/jniLibs"
+          )
+          MAIN_SOURCE="${SOURCE}/libstable-diffusion-vulkan.so"
+          MAIN_DEST="libpixel-stable-diffusion-v2-vulkan.so"
+
+          if [[ ! -f "$MAIN_SOURCE" ]]; then
+            echo "::error::The Vulkan V2 engine library is missing from the native build artifact."
+            exit 1
+          fi
+
+          mkdir -p "$DEST"
+          shopt -s nullglob
+          LIBRARIES=("$SOURCE"/*.so)
+          if (( ${#LIBRARIES[@]} == 0 )); then
+            echo "::error::No V2 shared libraries were produced."
+            exit 1
+          fi
+
+          for LIBRARY in "${LIBRARIES[@]}"; do
+            NAME="$(basename "$LIBRARY")"
+            TARGET_NAME="$NAME"
+            if [[ "$NAME" == "libstable-diffusion-vulkan.so" ]]; then
+              TARGET_NAME="$MAIN_DEST"
+            fi
+
+            EXISTING_PATH=""
+            for ROOT in "${LEGACY_ROOTS[@]}"; do
+              if [[ -d "$ROOT" ]]; then
+                CANDIDATE="$(find "$ROOT" -type f -name "$TARGET_NAME" -print -quit)"
+                if [[ -n "$CANDIDATE" ]]; then
+                  if cmp -s "$LIBRARY" "$CANDIDATE"; then
+                    EXISTING_PATH="$CANDIDATE"
+                  else
+                    echo "::error::V2 library name collision with a different existing app library: $TARGET_NAME"
+                    exit 1
+                  fi
+                fi
+              fi
+            done
+
+            if [[ -e "$DEST/$TARGET_NAME" ]]; then
+              echo "::error::Duplicate V2 native library: $TARGET_NAME"
+              exit 1
+            fi
+            if [[ -n "$EXISTING_PATH" ]]; then
+              echo "Reusing identical shared dependency already packaged by the app: $TARGET_NAME"
+            else
+              cp "$LIBRARY" "$DEST/$TARGET_NAME"
+            fi
+          done
+
+          MAIN_LIBRARY="$DEST/$MAIN_DEST"
+          NDK_LLVM="${ANDROID_HOME}/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          readelf -d "$MAIN_LIBRARY" | grep -F 'Library soname: [libpixel-stable-diffusion-v2-vulkan.so]'
+          readelf -d "$MAIN_LIBRARY" | grep -F 'Library runpath: [$ORIGIN]'
+          "$NDK_LLVM/llvm-nm" -D --defined-only "$MAIN_LIBRARY" | grep -Eq '[[:space:]]sd_ctx_create        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets/licenses
+          cp android/app/src/main/mega-sdk/MEGA-SDK-LICENSE.txt android/app/src/main/assets/licenses/MEGA-SDK-LICENSE.txt
+
+      - name: Set up Java for Flutter Android build
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      - name: Show toolchain versions
+        run: |
+          flutter --version
+          java --version
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Build release APK for 64-bit Android
+        env:
+          MEGA_APP_KEY: ${{ secrets.MEGA_APP_KEY }}
+          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
+          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
+          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
+          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Package and verify versioned APK
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
+          APP_VERSION="${VERSION_LINE%%+*}"
+          APP_VERSION_LABEL="V${APP_VERSION}"
+          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-V2-Experimental-${APP_VERSION_LABEL}-arm64"
+
+          mkdir -p dist
+          APK_PATH="dist/${ARTIFACT_STEM}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
+
+          unzip -t "$APK_PATH" >/dev/null
+          APK_ENTRIES="$(unzip -Z1 "$APK_PATH")"
+          grep -Fq 'lib/arm64-v8a/libpixel-stable-diffusion-v2-vulkan.so' <<<"$APK_ENTRIES"
+          # Keep every original native backend alongside the V2 engine.
+          for LEGACY_LIBRARY in libstable-diffusion.so libstable-diffusion_vulkan.so libstable-diffusion_opencl.so; do
+            grep -Fq "lib/arm64-v8a/$LEGACY_LIBRARY" <<<"$APK_ENTRIES" || {
+              echo "::error::Original native backend is missing from APK: $LEGACY_LIBRARY"
+              exit 1
+            }
+          done
+          # Refuse to upload an APK that could replace the stable V1.4.0 app.
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS="$(find "$ANDROID_SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          if [[ ! -x "$AAPT" || ! -x "$APKSIGNER" ]]; then
+            echo "::error::Android aapt/apksigner tools were not found."
+            exit 1
+          fi
+          PACKAGE_ID="$("$AAPT" dump badging "$APK_PATH" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          EXPECTED_PACKAGE_ID="com.saife48.localdiffusion.pixelized.experimental"
+          if [[ "$PACKAGE_ID" != "$EXPECTED_PACKAGE_ID" ]]; then
+            echo "::error::Unexpected APK package ID: $PACKAGE_ID (expected $EXPECTED_PACKAGE_ID)"
+            exit 1
+          fi
+          "$APKSIGNER" verify "$APK_PATH"
+          echo "Verified experimental package ID: $PACKAGE_ID"
+          (cd dist && sha256sum "${ARTIFACT_STEM}.apk" > "${ARTIFACT_STEM}.apk.sha256")
+
+          cat > dist/INSTALL.txt <<EOF
+          Local Diffusion Pixel Edition V2 Experimental
+          Version: ${APP_VERSION_LABEL}
+          Architecture: Android ARM64
+          Package ID: com.saife48.localdiffusion.pixelized.experimental
+          Signing: Persistent Pixel Edition release key (update-compatible)
+          Installation: Separate app; installs alongside the stable Pixel Edition.
+          Data: Separate app-private settings, presets and generation history.
+          Engine: V2 Text-to-Image is experimental; unsupported model components fall back to Legacy CPU.
+          Editing modes: Img2Img, Inpainting, Outpainting, ControlNet and Upscaling remain on the legacy engine.
+
+          1. Extract this artifact ZIP.
+          2. Install the APK named ${ARTIFACT_STEM}.apk.
+          3. Keep the .sha256 file if you want to verify the APK in Termux:
+             sha256sum -c ${ARTIFACT_STEM}.apk.sha256
+
+          Models chosen from shared storage can still be selected by either app.
+          Android gallery output is shared media, but in-app history and settings are separate.
+
+          If your file manager reports "Data error" while opening this ZIP,
+          delete that incomplete download and download the complete artifact again.
+          The APK inside this archive was checked with unzip -t before upload.
+          EOF
+
+          echo "artifact_name=${ARTIFACT_STEM}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload versioned installable APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+          "$NDK_LLVM/llvm-nm" -D --defined-only "$MAIN_LIBRARY" | grep -Eq '[[:space:]]sd_generate_image        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets/licenses
+          cp android/app/src/main/mega-sdk/MEGA-SDK-LICENSE.txt android/app/src/main/assets/licenses/MEGA-SDK-LICENSE.txt
+
+      - name: Set up Java for Flutter Android build
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      - name: Show toolchain versions
+        run: |
+          flutter --version
+          java --version
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Build release APK for 64-bit Android
+        env:
+          MEGA_APP_KEY: ${{ secrets.MEGA_APP_KEY }}
+          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
+          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
+          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
+          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Package and verify versioned APK
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
+          APP_VERSION="${VERSION_LINE%%+*}"
+          APP_VERSION_LABEL="V${APP_VERSION}"
+          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-V2-Experimental-${APP_VERSION_LABEL}-arm64"
+
+          mkdir -p dist
+          APK_PATH="dist/${ARTIFACT_STEM}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
+
+          unzip -t "$APK_PATH" >/dev/null
+          # Refuse to upload an APK that could replace the stable V1.4.0 app.
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS="$(find "$ANDROID_SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          if [[ ! -x "$AAPT" || ! -x "$APKSIGNER" ]]; then
+            echo "::error::Android aapt/apksigner tools were not found."
+            exit 1
+          fi
+          PACKAGE_ID="$("$AAPT" dump badging "$APK_PATH" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          EXPECTED_PACKAGE_ID="com.saife48.localdiffusion.pixelized.experimental"
+          if [[ "$PACKAGE_ID" != "$EXPECTED_PACKAGE_ID" ]]; then
+            echo "::error::Unexpected APK package ID: $PACKAGE_ID (expected $EXPECTED_PACKAGE_ID)"
+            exit 1
+          fi
+          "$APKSIGNER" verify "$APK_PATH"
+          echo "Verified experimental package ID: $PACKAGE_ID"
+          (cd dist && sha256sum "${ARTIFACT_STEM}.apk" > "${ARTIFACT_STEM}.apk.sha256")
+
+          cat > dist/INSTALL.txt <<EOF
+          Local Diffusion Pixel Edition V2 Experimental
+          Version: ${APP_VERSION_LABEL}
+          Architecture: Android ARM64
+          Package ID: com.saife48.localdiffusion.pixelized.experimental
+          Signing: Persistent Pixel Edition release key (update-compatible)
+          Installation: Separate app; installs alongside the stable Pixel Edition.
+          Data: Separate app-private settings, presets and generation history.
+
+          1. Extract this artifact ZIP.
+          2. Install the APK named ${ARTIFACT_STEM}.apk.
+          3. Keep the .sha256 file if you want to verify the APK in Termux:
+             sha256sum -c ${ARTIFACT_STEM}.apk.sha256
+
+          Models chosen from shared storage can still be selected by either app.
+          Android gallery output is shared media, but in-app history and settings are separate.
+
+          If your file manager reports "Data error" while opening this ZIP,
+          delete that incomplete download and download the complete artifact again.
+          The APK inside this archive was checked with unzip -t before upload.
+          EOF
+
+          echo "artifact_name=${ARTIFACT_STEM}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload versioned installable APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+          for LIBRARY in "$DEST"/*.so; do
+            readelf -d "$LIBRARY" | grep -F 'Library runpath: [$ORIGIN]' >/dev/null
+          done
+
+          echo "Staged ${#LIBRARIES[@]} side-by-side V2 shared libraries:"
+          printf ' - %s\n' "$DEST"/*.so
 
       - name: Stage MEGA SDK license notice
         run: |

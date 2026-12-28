@@ -30,11 +30,16 @@ import 'generated_preview_panel.dart';
 import 'generation_history_page.dart';
 import 'pixel_edition_preferences.dart';
 import 'pixel_settings_page.dart';
+import 'native_engine_v2_platform.dart';
+
+int _nativeEngineV2AndroidApiLevel = 0;
 
 Future<void> main() async {
-  // Load native bindings and saved Pixel Edition preferences before startup.
+  // Keep the existing engine available for editing tools and fallback.
   WidgetsFlutterBinding.ensureInitialized();
   FFIBindings.initializeBindings('CPU');
+  _nativeEngineV2AndroidApiLevel =
+      await NativeEngineV2Platform.androidApiLevel();
   await PixelEditionPreferences.instance.load();
   runApp(const MyApp());
 }
@@ -311,12 +316,31 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   List<String> _generationLogs = []; // To store logs for the last generation
   bool _showLogsButton = false; // To control visibility of the log button
   bool _isDiffusionModelType = false; // Added state for the new switch
-  String _selectedBackend = 'CPU'; // State for the selected backend
+  String _selectedBackend = 'V2 Vulkan (Experimental)';
   final List<String> _availableBackends = [
+    'V2 Vulkan (Experimental)',
+    'V2 CPU (Experimental)',
     'CPU',
     'Vulkan',
-    'OpenCL'
-  ]; // Available backends
+    'OpenCL',
+  ];
+
+  void _applyBackendSelection(String selection) {
+    if (selection.startsWith('V2 ')) {
+      setState(() {
+        _selectedBackend = selection;
+      });
+      developer.log('Selected experimental native engine: $selection');
+      return;
+    }
+
+    FFIBindings.initializeBindings(selection);
+    setState(() {
+      _selectedBackend = FFIBindings.getCurrentBackend();
+      _cores = FFIBindings.getCores();
+    });
+    developer.log('Selected legacy backend: $_selectedBackend');
+  }
 
   void _showTemporaryError(String error) {
     _errorMessageTimer?.cancel();
@@ -692,6 +716,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       modelType: modelType,
       schedule: schedule,
       cpuThreads: configuredCpuThreads,
+      useNativeEngineV2: _selectedBackend.startsWith('V2 '),
+      nativeEngineV2Backend:
+          _selectedBackend.contains('CPU') ? 'cpu' : 'vulkan',
+      androidApiLevel: _nativeEngineV2AndroidApiLevel,
+      nativeEngineV2Library: 'libpixel-stable-diffusion-v2-vulkan.so',
       loraPath: _loraPath,
       taesdPath: _taesdPath,
       useTinyAutoencoder: useTAESD,
@@ -1681,7 +1710,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
             ),
             // --- Backend Selection Row ---
             SettingHelp(
-              message: 'The backend selects which compute implementation runs inference. CPU is the reliable starting point. Vulkan and OpenCL support depends on the device and build; a visible backend option does not guarantee acceleration on Mali.',
+              message: 'V2 Vulkan/CPU (Experimental) uses the new native engine for Text-to-Image only. If V2 cannot load, it falls back to Legacy CPU. Img2Img, Inpainting, Outpainting, ControlNet editing and Upscaling still use the legacy engine. Legacy CPU/Vulkan/OpenCL options remain available separately.',
               child: Row(
               children: [
                 const Text('Backend:'),
@@ -1723,15 +1752,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                     _resetState(); // Reset state first
                                     print(
                                         "Initializing FFI bindings for: $newBackend");
-                                    FFIBindings.initializeBindings(
-                                        newBackend); // Re-init FFI
-                                    setState(() {
-                                      _selectedBackend = FFIBindings.getCurrentBackend();
-                                      // Re-fetch cores in case it changes based on backend (though unlikely)
-                                      _cores = FFIBindings.getCores();
-                                    });
-                                    print(
-                                        "Backend changed to: $_selectedBackend");
+                                    _applyBackendSelection(newBackend);
                                   },
                                   child: const Text('Confirm Change'),
                                 ),
@@ -1741,14 +1762,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                         } else {
                           // No model loaded, just change the backend
                           print("Initializing FFI bindings for: $newBackend");
-                          FFIBindings.initializeBindings(
-                              newBackend); // Re-init FFI
-                          setState(() {
-                            _selectedBackend = FFIBindings.getCurrentBackend();
-                            // Re-fetch cores
-                            _cores = FFIBindings.getCores();
-                          });
-                          print("Backend changed to: $_selectedBackend");
+                          _applyBackendSelection(newBackend);
                         }
                       }
                     },

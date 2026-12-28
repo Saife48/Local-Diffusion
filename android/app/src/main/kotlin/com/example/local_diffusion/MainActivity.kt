@@ -12,9 +12,18 @@ import android.os.Bundle
 class MainActivity: FlutterActivity() {
     private val generationChannel = "local_diffusion/generation_service"
     private val megaBackupChannel = "local_diffusion/mega_backup"
+    private val platformInfoChannel = "local_diffusion/platform_info"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, platformInfoChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "androidApiLevel" -> result.success(Build.VERSION.SDK_INT)
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, generationChannel)
             .setMethodCallHandler { call, result ->

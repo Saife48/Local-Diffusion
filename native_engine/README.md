@@ -36,9 +36,9 @@ KleidiAI being enabled also does not prove that every kernel is selected at runt
 
 ## Run the experiment
 
-The **Pixel Edition native engine builds** workflow is available on both `pixel-edition` and `pixel-v2-experimental`. Push triggers are branch-specific, while the workflow builds the pinned Android ARM64 CPU and Vulkan variants and uploads one diagnostic artifact containing separate `cpu/` and `vulkan/` folders. The experimental app release workflow is separate; native engine artifacts are not installable APKs.
+The **Pixel Edition native engine builds** workflow serves the stable development branch; V2 experimental native builds run separately from `.github/workflows/pixel-v2-native-engine.yml`. Both compile the pinned Android ARM64 CPU and Vulkan variants, but only the experimental app release workflow stages V2 libraries into a side-by-side APK.
 
-The December 28, 2026 native build (GitHub Actions run #13) completed successfully: both the CPU/KleidiAI and Vulkan ARM64 variants compiled, passed the workflow's ABI/export/SONAME/`$ORIGIN` runpath checks, and were uploaded as artifact [Pixel-Native-Engines-arm64](https://github.com/Saife48/Local-Diffusion/actions/runs/52298798273/artifacts/18053486490) (about 1.4 GB; 14-day retention). These are diagnostic native libraries, **not an APK and not a drop-in replacement**. They have not yet been loaded or benchmarked on the Pixel 7 Pro. Each backend folder includes shared libraries, the matching public C header, license notices, exported-symbol list, ELF/dependency information, build metadata and SHA-256 checksums.
+The December 28, 2026 native builds #13 and #14 completed successfully on `pixel-edition`; both CPU/KleidiAI and Vulkan ARM64 variants compiled and passed ABI/export/SONAME/`$ORIGIN` runpath checks. Build #15 is validating the experimental branch after its separate CI wiring. Native workflow artifacts are diagnostic shared-library bundles, **not installable APKs**. They have not yet been loaded or benchmarked on the Pixel 7 Pro. Each backend folder includes shared libraries, the public C header, license notices, exported-symbol information, ELF/dependency data, build metadata and SHA-256 checksums.
 
 
 
@@ -72,7 +72,7 @@ Before claiming a performance gain, test on the actual Pixel with the same model
 ## Integration sequence
 
 1. Port the Dart FFI boundary to the opaque-options/tensor-results API, or build a compatibility adapter.
-2. Preserve text-to-image, Img2Img, Inpainting, Outpainting, ControlNet, Scribble, PhotoMaker, upscaling, callbacks and memory ownership. The isolated adapter now covers T2I, Img2Img, Inpainting, Outpainting, tensor-based ControlNet inputs, typed LoRA/embedding descriptors, and the standalone upscaler API; runtime parity and PhotoMaker/SLG DGL support remain unfinished.
+2. Preserve text-to-image, Img2Img, Inpainting, Outpainting, ControlNet, Scribble, PhotoMaker, upscaling, callbacks and memory ownership. The first experimental app integration routes Text-to-Image through V2 behind an explicit backend choice. All editing/conditioning modes remain on the legacy engine until parity and runtime validation are complete; unsupported model components trigger a Legacy CPU fallback.
 3. Add backend self-identification and runtime capability reporting.
 4. Validate the new native API and build the Flutter APK only after source-level checks pass.
 5. Compare the original CPU engine, new CPU/KleidiAI build and Vulkan on the same Pixel 7 Pro model, seed, sampler, dimensions and starting thermal state.
@@ -84,7 +84,7 @@ The performance acceptance targets are under 10 minutes at 896×960 and 3–4 mi
 
 - **Pixel Edition V2 Dart FFI validation** runs on both `pixel-edition` and `pixel-v2-experimental` when `lib/native_engine_v2_bindings.dart` changes. It formats and analyzes only the isolated V2 adapter.
 - **Pixel Edition native engine builds** runs on both development branches when its build recipe or a native patch changes (and also supports manual dispatch). Concurrency is isolated by branch so one branch's build cannot cancel the other. It builds the pinned Android ARM64 CPU and Vulkan variants for Android API 28+.
-- Neither workflow replaces the libraries in the production APK. Integration and APK packaging remain separate until the FFI and mode-parity checks are complete.
+- The experimental APK workflow reuses the native build, stages only the V2 Vulkan build's libraries and verifies that the legacy CPU/Vulkan/OpenCL libraries remain present. This workflow is manual and has not produced an experimental APK yet.
 
 
 ## Android API compatibility

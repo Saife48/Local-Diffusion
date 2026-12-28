@@ -915,7 +915,11 @@ class Img2ImgProcessor {
         '${sanitizePrompt(prompt)}_${width}x${height}_${sampleMethod.displayName}${seedString}_${generateRandomSequence(5)}';
 
     try {
-      await Gal.putImageBytes(bytes.buffer.asUint8List(), name: fileName);
+      await Gal.putImageBytes(
+        bytes.buffer.asUint8List(),
+        name: fileName,
+        album: 'Local Diffusion V2 Experimental',
+      );
       return 'Image saved as $fileName';
     } catch (e) {
       return 'Failed to save image: $e';

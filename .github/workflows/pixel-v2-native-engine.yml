@@ -8,12 +8,13 @@ on:
       - '.github/workflows/pixel-v2-native-engine.yml'
       - 'native_engine/patches/**'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pixel-v2-native-engine
+  group: pixel-v2-native-engine-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -143,6 +144,12 @@ jobs:
               patchelf --set-rpath '$ORIGIN' "$LIBRARY"
             done < <(find "$DIST_DIR/lib" -maxdepth 1 -type f -name '*.so' -print0)
 
+            # Remove non-runtime symbols/debug payload; dynamic exports are
+            # checked immediately below after stripping.
+            while IFS= read -r -d '' LIBRARY; do
+              "$LLVM_BIN/llvm-strip" --strip-unneeded "$LIBRARY"
+            done < <(find "$DIST_DIR/lib" -maxdepth 1 -type f -name '*.so' -print0)
+
             readelf -d "$MAIN_LIBRARY" > "$DIST_DIR/dynamic-dependencies.txt"
             cp "$SOURCE/include/stable-diffusion.h" "$DIST_DIR/"
             cp "$SOURCE/LICENSE" "$DIST_DIR/licenses/stable-diffusion.cpp-LICENSE"
@@ -181,9 +188,9 @@ jobs:
           Backend preference: first available Vulkan device, then CPU
           OpenCL: not built for this Pixel/Mali V2 configuration
           OpenMP: disabled; GGML native thread pool is used
-          Integration status: NOT integrated into the Flutter app
-          Compatibility: current Pixel Edition Dart FFI expects the older legacy C API.
-          Do not copy these libraries into jniLibs until the new FFI adapter is completed.
+          Integration status: Text-to-Image worker-isolate integration is present on pixel-v2-experimental; Pixel device runtime testing is pending.
+          Compatibility: the legacy app C ABI is separately packaged and is not replaced by this V2 library.
+          Packaging: the V2 APK workflow stages the Vulkan libraries beside legacy backends after collision and ELF checks.
           EOF
 
             (

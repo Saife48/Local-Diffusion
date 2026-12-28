@@ -39,7 +39,8 @@ object MegaCloudBackupManager {
     private const val PREFS = "pixel_edition_mega_settings"
     private const val SESSION_ALIAS = "pixel_edition_mega_session_v1"
     private const val META_APP_KEY = "com.saife48.localdiffusion.MEGA_APP_KEY"
-    private const val USER_AGENT = "LocalDiffusionPixelEdition/CloudBackup"
+    private const val USER_AGENT = "LocalDiffusionPixelEditionV2Experimental/CloudBackup"
+    private const val REMOTE_NAME_PREFIX = "Pixel-Edition-V2-Experimental-"
     private const val UPLOAD_DIRECTORY = "mega_upload_queue"
 
     @Volatile private var api: MegaApiAndroid? = null
@@ -366,10 +367,11 @@ object MegaCloudBackupManager {
         val deferred = CompletableDeferred<Boolean>()
         try {
             @Suppress("DEPRECATION")
+            val isolatedRemoteName = REMOTE_NAME_PREFIX + remoteName.take(180)
             client.startUpload(
                 file.absolutePath,
                 root,
-                remoteName,
+                isolatedRemoteName,
                 file.lastModified() / 1000L,
                 null,
                 false,

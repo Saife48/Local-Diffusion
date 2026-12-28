@@ -78,6 +78,8 @@ android {
         // The MEGA SDK's Swing adapter is desktop-only and cannot compile on Android.
         main.java.exclude '**/MegaApiSwing.java'
         main.jniLibs.srcDirs += 'src/main/mega-sdk/jniLibs'
+        // Side-by-side V2 engine libraries are staged here by the experimental APK workflow.
+        main.jniLibs.srcDirs += 'src/main/v2-jniLibs'
     }
 
     defaultConfig {

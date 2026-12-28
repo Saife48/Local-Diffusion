@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:ui' as ui;
 import 'dart:typed_data';
 import 'dart:ffi';
+import 'dart:io' show Platform;
 import 'package:ffi/ffi.dart';
 import 'package:gal/gal.dart';
 import 'utils.dart';
@@ -13,6 +14,8 @@ import 'stable_diffusion_service.dart';
 import 'sd_image.dart';
 import 'pixel_edition_preferences.dart';
 import 'pixel_native_memory_policy.dart';
+import 'native_engine_v2_bindings.dart';
+import 'native_engine_v2_mappings.dart';
 
 // Global variables for the isolate
 SendPort? _globalSendPort;
@@ -133,6 +136,10 @@ class StableDiffusionProcessor {
   final double controlStrength;
   final bool isDiffusionModelType; // Added flag for model type
   final int cpuThreads; // Resolved before the inference isolate is started.
+  final bool useNativeEngineV2;
+  final String nativeEngineV2Backend;
+  final int androidApiLevel;
+  final String nativeEngineV2Library;
 
   late Isolate _sdIsolate;
   late SendPort _sdSendPort;
@@ -182,6 +189,10 @@ class StableDiffusionProcessor {
     this.controlStrength = 0.9,
     required this.isDiffusionModelType, // Added parameter
     int? cpuThreads,
+    this.useNativeEngineV2 = false,
+    this.nativeEngineV2Backend = 'vulkan',
+    this.androidApiLevel = 0,
+    this.nativeEngineV2Library = 'libpixel-stable-diffusion-v2-vulkan.so',
   }) : cpuThreads = cpuThreads ??
             PixelEditionPreferences.instance.effectiveCpuThreadsForModel(modelPath) {
     _initializeIsolate();
@@ -227,7 +238,11 @@ class StableDiffusionProcessor {
         _isolateEntryPoint,
         {
           'port': _receivePort.sendPort,
-          'backend': FFIBindings.getCurrentBackend()
+          'backend': FFIBindings.getCurrentBackend(),
+          'useNativeEngineV2': useNativeEngineV2,
+          'nativeEngineV2Backend': nativeEngineV2Backend,
+          'androidApiLevel': androidApiLevel,
+          'nativeEngineV2Library': nativeEngineV2Library,
         }, // Pass current backend from FFI bindings
       );
 
@@ -269,6 +284,16 @@ class StableDiffusionProcessor {
               }
               if (onLog != null) {
                 onLog!(LogMessage(message['level'], message['message']));
+              }
+              break;
+            case 'stage':
+              if (onLog != null) {
+                final stage = message['stage']?.toString() ?? 'loading';
+                final detail = message['detail']?.toString() ?? '';
+                final total = message['total'] as int? ?? 0;
+                final completed = message['completed'] as int? ?? 0;
+                final suffix = total > 0 ? ' ($completed/$total)' : '';
+                onLog!(LogMessage(0, 'Native V2 $stage: $detail$suffix'));
               }
               break;
             case 'progress':
@@ -324,44 +349,187 @@ class StableDiffusionProcessor {
   // Isolate entry point - runs in the separate isolate
   static void _isolateEntryPoint(Map<String, dynamic> args) {
     final SendPort mainSendPort = args['port'];
-    final String backendName = args['backend']; // Get backend name
-    _globalSendPort = mainSendPort; // Set the global send port for callbacks
+    bool useV2 = args['useNativeEngineV2'] == true;
+    final bool v2Requested = useV2;
+    final String backendName = args['backend']?.toString() ?? 'CPU';
+    _globalSendPort = mainSendPort;
 
-    // Initialize FFI Bindings *within the isolate* first!
-    print("Isolate: Initializing FFI bindings for backend: $backendName");
-    try {
-      FFIBindings.initializeBindings(backendName);
-      print("Isolate: FFI bindings initialized successfully for $backendName.");
-    } catch (e) {
-      print(
-          "Isolate: FATAL ERROR initializing FFI bindings for $backendName: $e");
-      mainSendPort.send({
-        'type': 'error',
-        'errorType': 'ffiInitError',
-        'message':
-            'Failed to initialize native library ($backendName) in isolate: $e'
-      });
-      // Cannot proceed without FFI bindings
-      return;
+    NativeEngineV2? v2Engine;
+    NativeEngineV2Context? v2Context;
+    String? v2Scheduler;
+
+    if (useV2) {
+      try {
+        final libraryName =
+            args['nativeEngineV2Library']?.toString() ??
+                'libpixel-stable-diffusion-v2-vulkan.so';
+        final apiLevel = args['androidApiLevel'] as int? ?? 0;
+        v2Engine = NativeEngineV2.open(
+          libraryName,
+          androidApiLevel: apiLevel,
+        );
+        print('Isolate: Native Engine V2 library opened: $libraryName');
+      } catch (e) {
+        mainSendPort.send({
+          'type': 'log',
+          'level': 1,
+          'message':
+              'Native V2 could not be opened; falling back to Legacy CPU: $e',
+        });
+        useV2 = false;
+      }
     }
 
-    // Now setup callbacks and ports
-    _logCallbackPtr =
-        Pointer.fromFunction<LogCallbackNative>(_staticLogCallback);
-    _progressCallbackPtr =
-        Pointer.fromFunction<ProgressCallbackNative>(_staticProgressCallback);
-    final ReceivePort isolateReceivePort = ReceivePort();
-    mainSendPort.send(
-        isolateReceivePort.sendPort); // Send the isolate's port back to main
+    if (!useV2) {
+      try {
+        final legacyBackend = v2Requested ? 'CPU' : backendName;
+        FFIBindings.initializeBindings(legacyBackend);
+        print('Isolate: Legacy $legacyBackend bindings initialized.');
+      } catch (e) {
+        mainSendPort.send({
+          'type': 'error',
+          'errorType': 'ffiInitError',
+          'message': 'Could not open Native V2 or Legacy CPU: $e',
+        });
+        return;
+      }
 
-    Pointer<Void>? ctx; // Stable Diffusion context pointer
-    print("Isolate started");
+      _logCallbackPtr =
+          Pointer.fromFunction<LogCallbackNative>(_staticLogCallback);
+      _progressCallbackPtr =
+          Pointer.fromFunction<ProgressCallbackNative>(_staticProgressCallback);
+    }
+
+    final ReceivePort isolateReceivePort = ReceivePort();
+    mainSendPort.send(isolateReceivePort.sendPort);
+
+    Pointer<Void>? ctx;
+    print('Isolate started (V2: $useV2)');
 
     isolateReceivePort.listen((message) {
       print("Received message in isolate: ${message['command']}");
       if (message is Map) {
         switch (message['command']) {
           case 'initialize':
+            if (useV2) {
+              try {
+                final requestedBackend =
+                    (args['nativeEngineV2Backend']?.toString() ?? 'vulkan')
+                        .toLowerCase();
+                final configuredThreads = message['cpuThreads'] as int? ?? 0;
+                final v2Threads = (configuredThreads > 0
+                        ? configuredThreads
+                        : Platform.numberOfProcessors)
+                    .clamp(1, 64)
+                    .toInt();
+                v2Scheduler = NativeEngineV2Mappings.scheduler(
+                  message['schedule'] as int? ?? 0,
+                );
+
+                String? nonEmptyPath(String key) {
+                  final value = message[key]?.toString().trim() ?? '';
+                  return value.isEmpty ? null : value;
+                }
+
+                final legacyOnlyComponents = <String>[
+                  if (nonEmptyPath('loraPath') != null) 'LoRA directory',
+                  if (nonEmptyPath('embedDirPath') != null) 'textual-inversion embeddings',
+                  if (nonEmptyPath('stackedIdEmbedDir') != null) 'stacked identity embeddings',
+                  if (nonEmptyPath('controlNetPath') != null) 'ControlNet conditioning',
+                ];
+                if (legacyOnlyComponents.isNotEmpty) {
+                  throw UnsupportedError(
+                    'This model uses components not yet integrated in Native V2: '
+                    '${legacyOnlyComponents.join(', ')}. Falling back to Legacy CPU.',
+                  );
+                }
+
+                NativeEngineV2Context loadV2Context(String backend) {
+                  return v2Engine!.loadModel(
+                    modelPath: message['modelPath'].toString(),
+                    threads: v2Threads,
+                    backend: backend,
+                    isDiffusionModelType:
+                        message['isDiffusionModelType'] == true,
+                    clipLPath: message['clipLPath']?.toString(),
+                    clipGPath: message['clipGPath']?.toString(),
+                    t5xxlPath: message['t5xxlPath']?.toString(),
+                    vaePath: message['vaePath']?.toString(),
+                    taesdPath: message['useTinyAutoencoder'] == true
+                        ? message['taesdPath']?.toString()
+                        : null,
+                    controlNetPath: message['controlNetPath']?.toString(),
+                    weightType: NativeEngineV2Mappings.weightType(
+                      message['modelType'] as int? ?? 0,
+                    ),
+                    flashAttention: message['useFlashAttention'] == true,
+                    diffusionFlashAttention:
+                        message['useFlashAttention'] == true,
+                    lowMemoryVulkanProfile:
+                        message['vulkanMemorySaver'] == true,
+                    progressPort: mainSendPort,
+                    preloadModels: true,
+                  );
+                }
+
+                try {
+                  v2Context = loadV2Context(requestedBackend);
+                } catch (backendError) {
+                  if (requestedBackend != 'vulkan') rethrow;
+                  mainSendPort.send({
+                    'type': 'log',
+                    'level': 1,
+                    'message':
+                        'V2 Vulkan model initialization failed; retrying V2 CPU: $backendError',
+                  });
+                  v2Context = loadV2Context('cpu');
+                }
+
+              } catch (e) {
+                mainSendPort.send({
+                  'type': 'log',
+                  'level': 1,
+                  'message':
+                      'Native V2 model loading failed; falling back to Legacy CPU: $e',
+                });
+                try {
+                  v2Context?.close();
+                } catch (_) {
+                  // Continue with the isolated legacy fallback.
+                }
+                v2Context = null;
+                v2Engine = null;
+                useV2 = false;
+                try {
+                  FFIBindings.initializeBindings('CPU');
+                  _logCallbackPtr =
+                      Pointer.fromFunction<LogCallbackNative>(_staticLogCallback);
+                  _progressCallbackPtr =
+                      Pointer.fromFunction<ProgressCallbackNative>(_staticProgressCallback);
+                } catch (fallbackError) {
+                  mainSendPort.send({
+                    'type': 'error',
+                    'errorType': 'modelError',
+                    'message':
+                        'Native V2 and Legacy CPU initialization both failed: $fallbackError',
+                  });
+                  break;
+                }
+              }
+
+              if (useV2) {
+                mainSendPort.send({
+                  'type': 'log',
+                  'level': 0,
+                  'message':
+                      'Native Engine V2 ready on ${v2Context!.backend} '
+                      '(${v2Threads} threads).',
+                });
+                mainSendPort.send({'type': 'modelLoaded'});
+                break;
+              }
+            }
+
             print("Initializing SD model in isolate...");
             FFIBindings.setLogCallback(_logCallbackPtr, nullptr);
             FFIBindings.setProgressCallback(_progressCallbackPtr, nullptr);
@@ -544,8 +712,121 @@ class StableDiffusionProcessor {
             break;
 
           case 'generate':
-            _lastGenerationTime = null; // Reset time before generation
-            _collectedLogs.clear(); // Clear logs before starting generation
+            _lastGenerationTime = null;
+            _collectedLogs.clear();
+
+            if (useV2) {
+              if (v2Context == null || v2Context!.isClosed) {
+                mainSendPort.send({
+                  'type': 'error',
+                  'errorType': 'generationError',
+                  'message': 'Native Engine V2 model is not initialized.',
+                });
+                break;
+              }
+
+              try {
+                final prompt = message['prompt']?.toString() ?? '';
+                final unsupported = <String>[];
+                if ((message['inputIdImagesPath']?.toString() ?? '').trim().isNotEmpty) {
+                  unsupported.add('PhotoMaker/reference-image conditioning');
+                }
+                if (message['controlImageData'] != null) {
+                  unsupported.add('ControlNet input (control-type selection is not yet wired)');
+                }
+                if ((message['slgScale'] as num? ?? 0).toDouble() != 0) {
+                  unsupported.add('SLG');
+                }
+                if ((message['skipLayersText']?.toString() ?? '').trim().isNotEmpty) {
+                  unsupported.add('custom skip-layers');
+                }
+                if ((message['styleStrength'] as num? ?? 1).toDouble() != 1) {
+                  unsupported.add('custom style strength');
+                }
+                if (message['normalizeInput'] == true) {
+                  unsupported.add('input normalization');
+                }
+                if (RegExp(r'<lora:', caseSensitive: false).hasMatch(prompt)) {
+                  unsupported.add('LoRA prompt tags');
+                }
+                if (unsupported.isNotEmpty) {
+                  throw UnsupportedError(
+                    'This request uses features not yet integrated in Native V2: '
+                    '${unsupported.join(', ')}. Select a Legacy backend for this request.',
+                  );
+                }
+
+                final stopwatch = Stopwatch()..start();
+                final images = v2Context!.generateTextToImage(
+                  prompt: prompt,
+                  negativePrompt:
+                      message['negativePrompt']?.toString() ?? '',
+                  width: message['width'] as int,
+                  height: message['height'] as int,
+                  seed: message['seed'] as int? ?? -1,
+                  steps: message['sampleSteps'] as int? ?? 20,
+                  batchCount: 1,
+                  sampler: NativeEngineV2Mappings.sampler(
+                    message['sampleMethod'] as int? ?? 0,
+                  ),
+                  scheduler: v2Scheduler,
+                  cfg: (message['cfgScale'] as num?)?.toDouble() ?? 7.0,
+                  distilledGuidance:
+                      (message['guidance'] as num?)?.toDouble(),
+                  eta: (message['eta'] as num?)?.toDouble(),
+                  clipSkip: message['clipSkip'] as int? ?? 0,
+                  vaeTiling: message['vaeTiling'] == true,
+                );
+                stopwatch.stop();
+
+                if (images.isEmpty) {
+                  throw StateError('Native Engine V2 returned no image.');
+                }
+                final generated = images.first;
+                final rgba = generated.toRgba8888();
+                final expectedBytes = generated.width * generated.height * 4;
+                if (rgba.length != expectedBytes) {
+                  throw StateError(
+                    'Native Engine V2 returned an invalid RGBA image buffer.',
+                  );
+                }
+                final generationTime =
+                    '${(stopwatch.elapsedMilliseconds / 1000).toStringAsFixed(2)}s';
+                _lastGenerationTime = generationTime;
+                final usedSeed = message['seed'] as int? ?? -1;
+                if (usedSeed >= 0) {
+                  mainSendPort.send({
+                    'type': 'log',
+                    'level': 0,
+                    'message': 'Native V2 generation seed: $usedSeed',
+                    'seed': usedSeed,
+                  });
+                }
+                mainSendPort.send({
+                  'type': 'image',
+                  'bytes': rgba,
+                  'width': generated.width,
+                  'height': generated.height,
+                  'generationTime': generationTime,
+                });
+                mainSendPort.send({
+                  'type': 'logs',
+                  'logs': List<String>.from(_collectedLogs),
+                });
+              } catch (e) {
+                mainSendPort.send({
+                  'type': 'error',
+                  'errorType': 'generationError',
+                  'message': 'Native Engine V2 generation failed: $e',
+                });
+                mainSendPort.send({
+                  'type': 'logs',
+                  'logs': List<String>.from(_collectedLogs),
+                });
+              }
+              break;
+            }
+
             if (ctx == null || ctx!.address == 0) {
               print("Context is null in isolate, cannot generate image");
               mainSendPort.send({
@@ -761,7 +1042,15 @@ class StableDiffusionProcessor {
             break;
 
           case 'dispose':
-            if (ctx != null && ctx?.address != 0) {
+            if (useV2) {
+              try {
+                v2Context?.close();
+              } catch (e) {
+                print('Error closing Native Engine V2 context: $e');
+              }
+              v2Context = null;
+              print('Native Engine V2 context closed.');
+            } else if (ctx != null && ctx?.address != 0) {
               FFIBindings.freeSdCtx(ctx!);
               ctx = null;
               print("Model context freed in isolate.");
@@ -897,7 +1186,11 @@ class StableDiffusionProcessor {
         '${sanitizePrompt(prompt)}_${width}x${height}_${sampleMethod.displayName}${seedString}_${generateRandomSequence(5)}';
 
     try {
-      await Gal.putImageBytes(bytes.buffer.asUint8List(), name: fileName);
+      await Gal.putImageBytes(
+        bytes.buffer.asUint8List(),
+        name: fileName,
+        album: 'Local Diffusion V2 Experimental',
+      );
       print('Image saved successfully as $fileName');
       return 'Image saved as $fileName';
     } catch (e) {

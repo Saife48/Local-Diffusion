@@ -1,3 +1,14 @@
+## V1.5.0 Experimental (2026-12-28)
+
+- Added the separate `pixel-v2-experimental` app package so it can coexist with stable V1.4.0; stable branch and package identity remain unchanged.
+- Added an experimental V2 Vulkan/CPU Text-to-Image route behind an explicit backend selector. Existing Img2Img, Inpainting, Outpainting, ControlNet editing, PhotoMaker/reference conditioning, Scribble and Upscaling continue using the legacy engine.
+- Added Android API-level gating, V2 library-open/model-load fallback to Legacy CPU, and V2 Vulkan-to-V2 CPU retry.
+- Added explicit legacy-to-V2 sampler, scheduler and GGUF quantization mappings plus unit tests.
+- Added V2 image buffer conversion tests and a dedicated experimental gallery album.
+- Added a V2-specific MEGA backup filename prefix to avoid collisions with stable app uploads.
+- Added the experimental APK workflow with package/signature checks, native library staging, collision protection, and checks that the legacy CPU/Vulkan/OpenCL libraries remain in the APK.
+- Native V2 library loading and inference have not yet been tested on the Pixel 7 Pro; no performance improvement is claimed.
+
 ## V1.4.0 — development version, not yet packaged
 
 The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The V1.3.0 APK remains the previous installable release; V1.4.0 is only a source version until the planned bulk build is run. These changes have not been compiled into an APK or device-tested yet.

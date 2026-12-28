@@ -1,6 +1,6 @@
 # Native engine V2 FFI migration plan
 
-Status (December 28, 2026): the isolated V2 Dart FFI adapter passes Flutter static analysis, and native builds #13 and #14 successfully produced CPU/KleidiAI and Vulkan ARM64 artifacts with ABI/export/SONAME/`$ORIGIN` runpath validation, including the device-diagnostic exports. A dedicated `pixel-v2-experimental` branch and side-by-side Android package identity have been created; `pixel-edition` remains the stable app branch. The adapter is still not connected to the production generation pipeline. Runtime library loading, inference, output orientation, complete mode parity and device performance remain untested.
+Status (December 28, 2026): the V2 Dart FFI adapter, explicit sampler/scheduler/weight-type mappings and mapping tests pass the targeted Flutter validation. The V2 adapter is now wired to the experimental Text-to-Image worker isolate only. V2 library-open and model-load failures fall back to the existing Legacy CPU engine; a V2 Vulkan model-load failure first retries the V2 CPU device. Img2Img, Inpainting, Outpainting, ControlNet editing, PhotoMaker/reference conditioning, Scribble and Upscaling remain on the legacy engine. The experimental app has a separate package ID and an APK workflow that stages the V2 Vulkan library without replacing legacy libraries. Native V2 packaging and Pixel 7 Pro runtime inference are not yet validated; generation-time stability, output quality, full feature parity and performance remain untested.
 
 ## Implemented in the isolated Dart adapter
 
