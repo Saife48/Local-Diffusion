@@ -9,9 +9,7 @@ on:
       - 'android/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
-      - 'native_engine/**'
       - 'scripts/build_mega_android_sdk.sh'
-      - '.github/workflows/pixel-edition-build.yml'
       - '.github/workflows/pixel-v2-native-engine.yml'
   workflow_dispatch:
 
@@ -20,7 +18,7 @@ permissions:
 
 concurrency:
   group: pixel-v2-experimental-apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-native-v2:
