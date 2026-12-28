@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/pixel_native_memory_policy.dart';
+import 'package:local_diffusion/pixel_native_memory_policy.dart';
 
 void main() {
   group('PixelNativeMemoryPolicy', () {

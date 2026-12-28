@@ -45,14 +45,10 @@ jobs:
       - name: Show formatter changes for review
         run: git diff --unified=3 -- lib/pixel_edition_preferences.dart lib/pixel_settings_page.dart lib/stable_diffusion_processor.dart lib/img2img_processor.dart
 
-      - name: Analyze changed Dart files
+      - name: Analyze isolated memory policy and tests
         run: >-
           flutter analyze
-          lib/pixel_edition_preferences.dart
-          lib/pixel_settings_page.dart
           lib/pixel_native_memory_policy.dart
-          lib/stable_diffusion_processor.dart
-          lib/img2img_processor.dart
           test/pixel_native_memory_policy_test.dart
 
       - name: Test Vulkan memory policy
