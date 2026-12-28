@@ -109,11 +109,22 @@ jobs:
             fi
 
             cp "$SD_LIBRARY" "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so"
+            find "$BUILD_DIR" -type f -name '*.so' ! -path "$SD_LIBRARY" -exec cp -t "$DIST_DIR/lib" {} +
+
             # The app already ships a legacy libstable-diffusion.so. Give V2 a unique ELF SONAME
             # so Android does not accidentally reuse the legacy library when both are loaded.
             V2_SONAME="libpixel-stable-diffusion-v2-$BACKEND.so"
-            patchelf --set-soname "$V2_SONAME" "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so"
-            find "$BUILD_DIR" -type f -name '*.so' ! -path "$SD_LIBRARY" -exec cp -t "$DIST_DIR/lib" {} +
+            MAIN_LIBRARY="$DIST_DIR/lib/libstable-diffusion-$BACKEND.so"
+            patchelf --set-soname "$V2_SONAME" "$MAIN_LIBRARY"
+
+            # CMake did not emit DT_RUNPATH in the cross-compiled Android shared object.
+            # Patch every packaged library so dlopen() and GGML backend loading can resolve
+            # sibling libraries from this directory without relying on the process cwd.
+            while IFS= read -r -d '' LIBRARY; do
+              patchelf --set-rpath '$ORIGIN' "$LIBRARY"
+            done < <(find "$DIST_DIR/lib" -maxdepth 1 -type f -name '*.so' -print0)
+
+            readelf -d "$MAIN_LIBRARY" > "$DIST_DIR/dynamic-dependencies.txt"
             cp "$SOURCE/include/stable-diffusion.h" "$DIST_DIR/"
             cp "$SOURCE/LICENSE" "$DIST_DIR/licenses/stable-diffusion.cpp-LICENSE"
             if [ -f "$SOURCE/ggml/LICENSE" ]; then
@@ -127,10 +138,12 @@ jobs:
                 exit 1
               fi
             done
-            readelf -h "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" | grep -q AArch64
-            readelf -d "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/dynamic-dependencies.txt"
+            readelf -h "$MAIN_LIBRARY" | grep -q AArch64
             grep -F "Library soname: [$V2_SONAME]" "$DIST_DIR/dynamic-dependencies.txt"
-            grep -F '[$ORIGIN]' "$DIST_DIR/dynamic-dependencies.txt"
+            grep -F 'Library runpath: [$ORIGIN]' "$DIST_DIR/dynamic-dependencies.txt"
+            for LIBRARY in "$DIST_DIR"/lib/*.so; do
+              readelf -d "$LIBRARY" | grep -F 'Library runpath: [$ORIGIN]' >/dev/null
+            done
 
             cat > "$DIST_DIR/BUILD-INFO.txt" <<EOF
           Pixel Edition experimental native engine
