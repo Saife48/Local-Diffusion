@@ -22,6 +22,18 @@ CPU, Vulkan, and OpenCL libraries are present in the ARM64 app package. A librar
 
 Until such tests are performed, CPU remains the baseline. Do not interpret a backend label as a measured speed improvement.
 
+## Experimental native engine refresh
+
+The original Local Diffusion repository last changed its bundled ARM64 `libstable-diffusion.so` in Git history on 2025-04-05. The app repository does not record the exact upstream source commit used to produce that binary, so the shipped library cannot be reliably recreated from source yet.
+
+Current upstream stable-diffusion.cpp has moved to an opaque-options and tensor-results C API. The app's existing Dart FFI still expects the older `new_sd_ctx`, `txt2img`, `img2img` and `sd_image_t` interface. A current upstream library is therefore not ABI-compatible with the installed app. Do not replace the existing libraries until a new FFI adapter or compatibility layer has been implemented and reviewed.
+
+A manual-only GitHub Actions workflow builds experimental Android ARM64 CPU and Vulkan variants from stable-diffusion.cpp commit `400a53052b71177602590abfb33f8a39829d7d0a`. The Android build enables GGML CPU runtime variants, dynamic CPU backends and KleidiAI ARM kernels, while disabling OpenMP and keeping the GGML native thread pool. OpenCL is excluded because upstream documents its current OpenCL path as Adreno-only.
+
+The native workflow creates diagnostic artifacts only. It does not modify `jniLibs`, build an APK, or change the app's active engine. The Vulkan build is not yet verified on Mali-G710. Compiler/kernel options being enabled is not evidence of a real speed improvement; runtime dispatch, Vulkan feature support, image correctness, memory usage and thermals all need validation on the Pixel 7 Pro.
+
+The acceptance targets are under 10 minutes at 896×960 and 3–4 minutes around 600×600 at 10–15 steps. These remain goals until measured on-device with repeatable tests.
+
 ## What still needs device testing
 
 1. Compare 4, 6, and all detected worker counts with the same SD 1.5 model and fixed generation settings.

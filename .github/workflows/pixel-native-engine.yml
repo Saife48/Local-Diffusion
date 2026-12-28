@@ -1,0 +1,128 @@
+name: Pixel Edition native engine builds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixel-native-engine
+  cancel-in-progress: true
+
+jobs:
+  build-arm64:
+    name: Build experimental Android ARM64 engines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out Pixel Edition
+        uses: actions/checkout@v6
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.1.12297006 cmake;3.31.1"
+
+      - name: Check out pinned stable-diffusion.cpp source
+        uses: actions/checkout@v6
+        with:
+          repository: leejet/stable-diffusion.cpp
+          ref: 400a53052b71177602590abfb33f8a39829d7d0a
+          path: native/stable-diffusion.cpp
+          submodules: recursive
+
+      - name: Install build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libvulkan-dev spirv-headers
+          bash native/stable-diffusion.cpp/scripts/ci-vulkan.sh install "$RUNNER_TEMP/glslc"
+
+      - name: Build CPU and Vulkan variants for Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/27.1.12297006"
+          TOOLCHAIN="$NDK/build/cmake/android.toolchain.cmake"
+          SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          LLVM_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          SOURCE="$GITHUB_WORKSPACE/native/stable-diffusion.cpp"
+
+          test -f "$TOOLCHAIN"
+          test -x "$SYSROOT/bin/clang"
+          mkdir -p dist
+
+          for BACKEND in cpu vulkan; do
+            BUILD_DIR="$GITHUB_WORKSPACE/build/native-$BACKEND"
+            DIST_DIR="$GITHUB_WORKSPACE/dist/$BACKEND"
+            mkdir -p "$DIST_DIR/lib" "$DIST_DIR/licenses"
+
+            if [ "$BACKEND" = "vulkan" ]; then
+              VULKAN_LIBRARY="$(find "$SYSROOT/usr/lib/aarch64-linux-android" -name libvulkan.so -type f | sort -V | head -n 1)"
+              if [ -z "$VULKAN_LIBRARY" ]; then
+                echo "::error::Android NDK Vulkan loader library was not found."
+                exit 1
+              fi
+              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-24                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=ON                 -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include"                 -DVulkan_LIBRARY="$VULKAN_LIBRARY"                 -DVulkan_GLSLC_EXECUTABLE="$RUNNER_TEMP/glslc"                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
+            else
+              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-24                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=OFF                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
+            fi
+
+            cmake --build "$BUILD_DIR" --config Release --parallel 2
+            SD_LIBRARY="$(find "$BUILD_DIR" -type f -name libstable-diffusion.so -print -quit)"
+            if [ -z "$SD_LIBRARY" ]; then
+              echo "::error::libstable-diffusion.so was not produced for $BACKEND"
+              exit 1
+            fi
+
+            cp "$SD_LIBRARY" "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so"
+            find "$BUILD_DIR" -type f -name '*.so' ! -path "$SD_LIBRARY" -exec cp -t "$DIST_DIR/lib" {} +
+            cp "$SOURCE/include/stable-diffusion.h" "$DIST_DIR/"
+            cp "$SOURCE/LICENSE" "$DIST_DIR/licenses/stable-diffusion.cpp-LICENSE"
+            if [ -f "$SOURCE/ggml/LICENSE" ]; then
+              cp "$SOURCE/ggml/LICENSE" "$DIST_DIR/licenses/ggml-LICENSE"
+            fi
+
+            "$LLVM_BIN/llvm-nm" -D --defined-only "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/exported-symbols.txt"
+            for symbol in sd_ctx_create sd_generate_image sd_result_get_image sd_tensor_data sd_get_num_physical_cores sd_commit; do
+              if ! grep -Eq "[[:space:]]$symbol$" "$DIST_DIR/exported-symbols.txt"; then
+                echo "::error::Missing expected C API symbol: $symbol"
+                exit 1
+              fi
+            done
+            readelf -h "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" | grep -q AArch64
+            readelf -d "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/dynamic-dependencies.txt"
+
+            cat > "$DIST_DIR/BUILD-INFO.txt" <<EOF
+          Pixel Edition experimental native engine
+          Backend: $BACKEND
+          ABI: arm64-v8a
+          Android API: 24
+          NDK: 27.1.12297006
+          Upstream repository: https://github.com/leejet/stable-diffusion.cpp
+          Upstream commit: 400a53052b71177602590abfb33f8a39829d7d0a
+          C API: opaque-options / tensor-results API
+          CPU variants: GGML runtime-dispatched CPU backends
+          KleidiAI: enabled
+          OpenMP: disabled; GGML native thread pool is used
+          Integration status: NOT integrated into the Flutter app
+          Compatibility: current Pixel Edition Dart FFI expects the older legacy C API.
+          Do not copy these libraries into jniLibs until the new FFI adapter is completed.
+          EOF
+
+            (
+              cd "$DIST_DIR"
+              find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+            )
+          done
+
+      - name: Upload experimental ARM64 engines
+        uses: actions/upload-artifact@v7
+        with:
+          name: Pixel-Native-Engines-arm64
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
