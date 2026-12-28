@@ -454,7 +454,7 @@ class StableDiffusionProcessor {
                 loraDirUtf8, // 9
                 embedDirUtf8, // 10
                 stackedIdEmbedDirUtf8, // 11
-                false, // 12 vae_decode_only (preserve existing mode behavior)
+                true, // 12 vae_decode_only: Text-to-Image never needs the VAE encoder
                 memoryPolicy.vaeTiling, // 13 VAE tiling (auto for safe Vulkan)
                 false, // 14 free_params_immediately
                 nThreads, // 15 n_threads
