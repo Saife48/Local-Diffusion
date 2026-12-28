@@ -1,9 +1,10 @@
 import 'dart:ffi';
 import 'dart:isolate';
 import 'dart:typed_data';
-import 'pixel_native_memory_policy.dart';
 
 import 'package:ffi/ffi.dart';
+
+import 'native_engine_v2_memory_profile.dart';
 
 typedef _SdProgressNative = Void Function(
   Pointer<_SdGenerationProgress> event,
@@ -615,7 +616,7 @@ class NativeEngineV2 {
       );
     }
     final resolvedBackend = selectedDevice.name;
-    final memoryProfile = PixelNativeMemoryPolicy.resolveV2(
+    final memoryProfile = NativeEngineV2MemoryProfile.resolve(
       backend: resolvedBackend,
       enabled: lowMemoryVulkanProfile,
       directVaeConvolution: directVaeConvolution,
