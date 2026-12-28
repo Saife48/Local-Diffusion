@@ -351,6 +351,13 @@ class NativeEngineV2 {
     double? eta,
     int? clipSkip,
     bool vaeTiling = false,
+    String? cacheMode,
+    double? cacheThreshold,
+    double? cacheStartPercent,
+    double? cacheEndPercent,
+    double? cacheErrorDecayRate,
+    bool? cacheUseRelativeThreshold,
+    bool? cacheResetErrorOnCompute,
   }) {
     if (prompt.trim().isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Cannot be empty.');
@@ -399,6 +406,40 @@ class NativeEngineV2 {
       }
       if (eta != null) _putFloat(options, 'sample.eta', eta);
       if (clipSkip != null) _putInt(options, 'clip_skip', clipSkip);
+
+      const supportedCacheModes = <String>{
+        'disabled',
+        'easycache',
+        'ucache',
+        'dbcache',
+        'taylorseer',
+        'cache_dit',
+        'spectrum',
+      };
+      if (cacheMode != null && !supportedCacheModes.contains(cacheMode)) {
+        throw ArgumentError.value(cacheMode, 'cacheMode', 'Unsupported cache mode.');
+      }
+      if (cacheMode != null && cacheMode != 'disabled') {
+        _putString(options, 'cache.mode', cacheMode);
+      }
+      if (cacheThreshold != null) {
+        _putFloat(options, 'cache.residual_diff_threshold', cacheThreshold);
+      }
+      if (cacheStartPercent != null) {
+        _putFloat(options, 'cache.start_percent', cacheStartPercent);
+      }
+      if (cacheEndPercent != null) {
+        _putFloat(options, 'cache.end_percent', cacheEndPercent);
+      }
+      if (cacheErrorDecayRate != null) {
+        _putFloat(options, 'cache.error_decay_rate', cacheErrorDecayRate);
+      }
+      if (cacheUseRelativeThreshold != null) {
+        _putBool(options, 'cache.use_relative_threshold', cacheUseRelativeThreshold);
+      }
+      if (cacheResetErrorOnCompute != null) {
+        _putBool(options, 'cache.reset_error_on_compute', cacheResetErrorOnCompute);
+      }
 
       final status = _generateNative(context, options, out);
       if (status != 0) _fail('Generate image', status);
@@ -499,6 +540,13 @@ class NativeEngineV2Context {
     double? eta,
     int? clipSkip,
     bool vaeTiling = false,
+    String? cacheMode,
+    double? cacheThreshold,
+    double? cacheStartPercent,
+    double? cacheEndPercent,
+    double? cacheErrorDecayRate,
+    bool? cacheUseRelativeThreshold,
+    bool? cacheResetErrorOnCompute,
   }) {
     _ensureOpen();
     return _engine._generate(
@@ -517,6 +565,13 @@ class NativeEngineV2Context {
       eta: eta,
       clipSkip: clipSkip,
       vaeTiling: vaeTiling,
+      cacheMode: cacheMode,
+      cacheThreshold: cacheThreshold,
+      cacheStartPercent: cacheStartPercent,
+      cacheEndPercent: cacheEndPercent,
+      cacheErrorDecayRate: cacheErrorDecayRate,
+      cacheUseRelativeThreshold: cacheUseRelativeThreshold,
+      cacheResetErrorOnCompute: cacheResetErrorOnCompute,
     );
   }
 
