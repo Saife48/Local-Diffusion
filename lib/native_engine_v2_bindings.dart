@@ -31,7 +31,7 @@ class NativeEngineV2 {
     );
     _ctxFree = _lib.lookupFunction<Void Function(Pointer<Void>),
         void Function(Pointer<Void>)>('sd_ctx_free');
-    _generate = _lib.lookupFunction<
+    _generateNative = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
         int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)>(
       'sd_generate_image',
@@ -72,7 +72,7 @@ class NativeEngineV2 {
   late final int Function(Pointer<Void>, Pointer<Pointer<Void>>) _ctxCreate;
   late final void Function(Pointer<Void>) _ctxFree;
   late final int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
-      _generate;
+      _generateNative;
   late final void Function(Pointer<Void>) _resultFree;
   late final Pointer<Utf8> Function() _lastError;
   late final int Function(Pointer<Void>) _imageCount;
@@ -223,7 +223,7 @@ class NativeEngineV2 {
       if (eta != null) _putFloat(options, 'sample.eta', eta);
       if (clipSkip != null) _putInt(options, 'clip_skip', clipSkip);
 
-      final status = _generate(context, options, out);
+      final status = _generateNative(context, options, out);
       if (status != 0) _fail('Generate image', status);
       result = out.value;
       if (result.address == 0) {
