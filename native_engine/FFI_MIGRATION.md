@@ -1,6 +1,10 @@
 # Native engine V2 FFI migration plan
 
-Status: isolated Text-to-Image Dart FFI adapter added in source; not connected to the production app. Native build, static analysis, runtime validation and device testing are pending.
+Status: isolated Text-to-Image Dart FFI adapter added in source; not connected to the production app. Dart static analysis has passed. Native build, runtime validation and device testing are pending.
+
+## Backend priority from initial device observation
+
+On 2026-12-28 the device owner informally reported roughly 120 seconds per step on the existing CPU backend versus roughly 50 seconds per step on the existing Vulkan backend with the same model/settings. The reported ratio is approximately 2.4×, but it is not a controlled benchmark. The third backend option, likely OpenCL, reportedly crashes while loading the model; its exact label must be confirmed. Prioritise validating Vulkan on Mali-G710, keep CPU as fallback, and do not include OpenCL in the V2 runtime path until proven compatible.
 
 ## Implemented first adapter milestone
 

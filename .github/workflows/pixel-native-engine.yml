@@ -73,7 +73,9 @@ jobs:
           SOURCE="$GITHUB_WORKSPACE/native/stable-diffusion.cpp"
 
           test -f "$TOOLCHAIN"
-          test -x "$SYSROOT/bin/clang"
+          test -x "$LLVM_BIN/clang"
+          "$LLVM_BIN/clang" --version
+          echo "Android sysroot: $SYSROOT"
           mkdir -p dist
 
           for BACKEND in cpu vulkan; do
@@ -121,7 +123,7 @@ jobs:
             readelf -h "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" | grep -q AArch64
             readelf -d "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/dynamic-dependencies.txt"
             grep -F "Library soname: [$V2_SONAME]" "$DIST_DIR/dynamic-dependencies.txt"
-            grep -E "\\[(RUNPATH|RPATH)\\].*\\$ORIGIN" "$DIST_DIR/dynamic-dependencies.txt"
+            grep -F '[$ORIGIN]' "$DIST_DIR/dynamic-dependencies.txt"
 
             cat > "$DIST_DIR/BUILD-INFO.txt" <<EOF
           Pixel Edition experimental native engine

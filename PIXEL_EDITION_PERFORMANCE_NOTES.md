@@ -59,3 +59,13 @@ Local generation history now retains the model filename, positive and negative p
 ## Custom prompt snippets
 
 Users can explicitly save up to 100 named local prompt fragments, each assigned to the positive or negative prompt field. Snippets are stored in app-private storage and are not sent to a network or cloud backup. Applying a snippet appends it to current text and avoids duplicating the exact same phrase.
+
+
+## User-reported CPU/Vulkan observation — 2026-12-28
+
+The device owner reports an informal comparison on the Pixel 7 Pro using the same model, prompt/settings and resolution:
+- Legacy CPU backend: approximately 120 seconds per sampling step.
+- Legacy Vulkan backend: approximately 50 seconds per sampling step.
+- Third backend option (likely OpenCL): model loading crashes; the exact backend label has not yet been confirmed.
+
+This corresponds to roughly 2.4× lower reported step time for Vulkan (120 / 50), but it is an informal user observation, not a controlled benchmark. The exact model, quantization, temperature, clock state, repeat count and backend identity should be captured before publishing it as a performance result. It is a strong reason to prioritise Vulkan validation on Mali-G710, while keeping CPU as a known-good fallback and excluding OpenCL from the initial V2 build until compatibility is demonstrated.
