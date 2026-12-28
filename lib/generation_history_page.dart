@@ -294,68 +294,78 @@ class _HistoryImagePage extends StatelessWidget {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${item.width}×${item.height} • ${item.sampler}'),
-                  if (item.modelName.isNotEmpty) ...[
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${item.width}×${item.height} • ${item.sampler}'),
+                    if (item.modelName.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Model: ${item.modelName}'),
+                    ],
                     const SizedBox(height: 4),
-                    Text('Model: ${item.modelName}'),
-                  ],
-                  const SizedBox(height: 4),
-                  Text('Seed: ${item.seed}'),
-                  if (item.clipSkip != null) ...[
+                    Text('Seed: ${item.seed}'),
+                    if (item.clipSkip != null) ...[
+                      const SizedBox(height: 4),
+                      Text('Clip skip: ${item.clipSkip}'),
+                    ],
+                    if (item.steps != null ||
+                        item.cfgScale != null ||
+                        item.guidance != null) ...[
+                      const SizedBox(height: 4),
+                      Text([
+                        if (item.steps != null) '${item.steps} steps',
+                        if (item.cfgScale != null) 'CFG ${item.cfgScale}',
+                        if (item.guidance != null) 'Guidance ${item.guidance}',
+                      ].join(' • ')),
+                    ],
+                    const SizedBox(height: 10),
+                    const Text('Prompt'),
                     const SizedBox(height: 4),
-                    Text('Clip skip: ${item.clipSkip}'),
-                  ],
-                  if (item.steps != null || item.cfgScale != null || item.guidance != null) ...[
-                    const SizedBox(height: 4),
-                    Text([
-                      if (item.steps != null) '${item.steps} steps',
-                      if (item.cfgScale != null) 'CFG ${item.cfgScale}',
-                      if (item.guidance != null) 'Guidance ${item.guidance}',
-                    ].join(' • ')),
-                  ],
-                  const SizedBox(height: 10),
-                  const Text('Prompt'),
-                  const SizedBox(height: 4),
-                  SelectableText(item.prompt.isEmpty ? '(No prompt)' : item.prompt),
-                  const SizedBox(height: 8),
-                  if (item.negativePrompt.isNotEmpty) ...[
-                    const Text('Negative prompt'),
-                    const SizedBox(height: 4),
-                    SelectableText(item.negativePrompt),
+                    SelectableText(
+                      item.prompt.isEmpty ? '(No prompt)' : item.prompt,
+                    ),
                     const SizedBox(height: 8),
-                  ],
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _copyText(context, item.prompt, 'Prompt'),
-                        icon: const Icon(Icons.copy, size: 16),
-                        label: const Text('Copy prompt'),
-                      ),
-                      if (item.negativePrompt.isNotEmpty)
+                    if (item.negativePrompt.isNotEmpty) ...[
+                      const Text('Negative prompt'),
+                      const SizedBox(height: 4),
+                      SelectableText(item.negativePrompt),
+                      const SizedBox(height: 8),
+                    ],
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () =>
+                              _copyText(context, item.prompt, 'Prompt'),
+                          icon: const Icon(Icons.copy, size: 16),
+                          label: const Text('Copy prompt'),
+                        ),
+                        if (item.negativePrompt.isNotEmpty)
+                          TextButton.icon(
+                            onPressed: () => _copyText(
+                              context,
+                              item.negativePrompt,
+                              'Negative prompt',
+                            ),
+                            icon: const Icon(Icons.block_outlined, size: 16),
+                            label: const Text('Copy negative'),
+                          ),
                         TextButton.icon(
                           onPressed: () => _copyText(
                             context,
-                            item.negativePrompt,
-                            'Negative prompt',
+                            _fullRecipe(),
+                            'Generation recipe',
                           ),
-                          icon: const Icon(Icons.block_outlined, size: 16),
-                          label: const Text('Copy negative'),
+                          icon: const Icon(Icons.content_copy, size: 16),
+                          label: const Text('Copy full recipe'),
                         ),
-                      TextButton.icon(
-                        onPressed: () => _copyText(context, _fullRecipe(), 'Generation recipe'),
-                        icon: const Icon(Icons.content_copy, size: 16),
-                        label: const Text('Copy full recipe'),
-                      ),
-                    ],
-                  ),
-                  ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
+          ),
           ),
         ],
       ),
