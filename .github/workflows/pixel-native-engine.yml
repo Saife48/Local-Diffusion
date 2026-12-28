@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - pixel-edition
+      - pixel-v2-experimental
     paths:
       - '.github/workflows/pixel-native-engine.yml'
       - 'native_engine/patches/**'
@@ -13,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pixel-native-engine
+  group: pixel-native-engine-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,7 +60,7 @@ jobs:
           path: |
             build/native-cpu
             build/native-vulkan
-          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v2-vulkanhpp
+          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v2-vulkanhpp-${{ github.ref_name }}
 
       - name: Install build tools
         shell: bash

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - pixel-edition
+      - pixel-v2-experimental
     paths:
       - 'lib/native_engine_v2_bindings.dart'
       - '.github/workflows/pixel-native-ffi-check.yml'
@@ -13,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pixel-native-ffi-check
+  group: pixel-native-ffi-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

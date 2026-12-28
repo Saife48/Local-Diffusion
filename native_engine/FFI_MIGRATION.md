@@ -1,6 +1,6 @@
 # Native engine V2 FFI migration plan
 
-Status (December 28, 2026): the isolated V2 Dart FFI adapter passes Flutter static analysis, and GitHub Actions native build #13 successfully produced CPU/KleidiAI and Vulkan ARM64 artifacts with ABI/export/SONAME/`$ORIGIN` runpath validation. The adapter is still not connected to the production app. Runtime library loading, inference, output orientation, complete mode parity and device performance remain untested.
+Status (December 28, 2026): the isolated V2 Dart FFI adapter passes Flutter static analysis, and native builds #13 and #14 successfully produced CPU/KleidiAI and Vulkan ARM64 artifacts with ABI/export/SONAME/`$ORIGIN` runpath validation, including the device-diagnostic exports. A dedicated `pixel-v2-experimental` branch and side-by-side Android package identity have been created; `pixel-edition` remains the stable app branch. The adapter is still not connected to the production generation pipeline. Runtime library loading, inference, output orientation, complete mode parity and device performance remain untested.
 
 ## Implemented in the isolated Dart adapter
 

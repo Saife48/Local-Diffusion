@@ -36,7 +36,7 @@ KleidiAI being enabled also does not prove that every kernel is selected at runt
 
 ## Run the experiment
 
-The **Pixel Edition native engine builds** workflow is triggered automatically only when its build recipe or native patch files change (and it also supports manual dispatch). It uploads one artifact containing separate `cpu/` and `vulkan/` folders.
+The **Pixel Edition native engine builds** workflow is available on both `pixel-edition` and `pixel-v2-experimental`. Push triggers are branch-specific, while the workflow builds the pinned Android ARM64 CPU and Vulkan variants and uploads one diagnostic artifact containing separate `cpu/` and `vulkan/` folders. The experimental app release workflow is separate; native engine artifacts are not installable APKs.
 
 The December 28, 2026 native build (GitHub Actions run #13) completed successfully: both the CPU/KleidiAI and Vulkan ARM64 variants compiled, passed the workflow's ABI/export/SONAME/`$ORIGIN` runpath checks, and were uploaded as artifact [Pixel-Native-Engines-arm64](https://github.com/Saife48/Local-Diffusion/actions/runs/52298798273/artifacts/18053486490) (about 1.4 GB; 14-day retention). These are diagnostic native libraries, **not an APK and not a drop-in replacement**. They have not yet been loaded or benchmarked on the Pixel 7 Pro. Each backend folder includes shared libraries, the matching public C header, license notices, exported-symbol list, ELF/dependency information, build metadata and SHA-256 checksums.
 
@@ -82,8 +82,8 @@ The performance acceptance targets are under 10 minutes at 896×960 and 3–4 mi
 
 ## Development workflow separation
 
-- **Pixel Edition V2 Dart FFI validation** runs automatically when `lib/native_engine_v2_bindings.dart` changes. It formats and analyzes only the isolated V2 adapter.
-- **Pixel Edition native engine builds** runs automatically only when its build recipe or a native patch changes (and also supports manual dispatch). It builds the pinned Android ARM64 CPU and Vulkan variants for Android API 28+ and caches their CMake build trees for repeat runs.
+- **Pixel Edition V2 Dart FFI validation** runs on both `pixel-edition` and `pixel-v2-experimental` when `lib/native_engine_v2_bindings.dart` changes. It formats and analyzes only the isolated V2 adapter.
+- **Pixel Edition native engine builds** runs on both development branches when its build recipe or a native patch changes (and also supports manual dispatch). Concurrency is isolated by branch so one branch's build cannot cancel the other. It builds the pinned Android ARM64 CPU and Vulkan variants for Android API 28+.
 - Neither workflow replaces the libraries in the production APK. Integration and APK packaging remain separate until the FFI and mode-parity checks are complete.
 
 

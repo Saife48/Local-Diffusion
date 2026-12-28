@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - pixel-edition
+      - pixel-v2-experimental
     paths:
       - 'lib/**'
       - 'test/**'
