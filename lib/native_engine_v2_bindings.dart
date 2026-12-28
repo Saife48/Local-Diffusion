@@ -206,6 +206,16 @@ class NativeEngineV2 {
     int threads = 4,
     String? backend,
     bool isDiffusionModelType = false,
+    String? clipLPath,
+    String? clipGPath,
+    String? t5xxlPath,
+    String? vaePath,
+    String? taesdPath,
+    String? controlNetPath,
+    String weightType = 'auto',
+    String? paramsBackend,
+    bool flashAttention = false,
+    bool diffusionFlashAttention = false,
     bool preloadModels = true,
   }) {
     if (modelPath.trim().isEmpty) {
@@ -272,9 +282,41 @@ class NativeEngineV2 {
     out.value = nullptr;
     Pointer<Void> context = nullptr;
     try {
-      _putString(options, isDiffusionModelType ? 'diffusion_model_path' : 'model_path', modelPath);
+      _putString(
+        options,
+        isDiffusionModelType ? 'diffusion_model_path' : 'model_path',
+        modelPath,
+      );
       _putString(options, 'backend', resolvedBackend);
       _putInt(options, 'n_threads', threads);
+      if (clipLPath != null && clipLPath.isNotEmpty) {
+        _putString(options, 'clip_l_path', clipLPath);
+      }
+      if (clipGPath != null && clipGPath.isNotEmpty) {
+        _putString(options, 'clip_g_path', clipGPath);
+      }
+      if (t5xxlPath != null && t5xxlPath.isNotEmpty) {
+        _putString(options, 't5xxl_path', t5xxlPath);
+      }
+      if (vaePath != null && vaePath.isNotEmpty) {
+        _putString(options, 'vae_path', vaePath);
+      }
+      if (taesdPath != null && taesdPath.isNotEmpty) {
+        _putString(options, 'taesd_path', taesdPath);
+      }
+      if (controlNetPath != null && controlNetPath.isNotEmpty) {
+        _putString(options, 'control_net_path', controlNetPath);
+      }
+      if (weightType.isNotEmpty && weightType.toLowerCase() != 'auto') {
+        _putString(options, 'wtype', weightType);
+      }
+      if (paramsBackend != null && paramsBackend.isNotEmpty) {
+        _putString(options, 'params_backend', paramsBackend);
+      }
+      if (flashAttention) _putBool(options, 'flash_attn', true);
+      if (diffusionFlashAttention) {
+        _putBool(options, 'diffusion_flash_attn', true);
+      }
       final status = _ctxCreate(options, out);
       if (status != 0) _fail('Create model context', status);
       context = out.value;
