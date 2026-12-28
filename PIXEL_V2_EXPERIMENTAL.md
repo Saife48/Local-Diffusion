@@ -42,6 +42,6 @@ The V2 worker checks Android API level before loading its library. If the V2 lib
 
 ## Release workflow
 
-The manual `Pixel Edition V2 Experimental Android APK` workflow calls the native build workflow, stages only the V2 Vulkan bundle beside the original app libraries, and verifies package ID, signature and native library entries before uploading a versioned APK.
+The `Pixel Edition V2 Experimental Android APK` workflow now runs automatically when relevant source/build files change on `pixel-v2-experimental`; it also supports manual dispatch. It calls the dedicated V2 native workflow, stages only the V2 Vulkan bundle beside the original app libraries, and verifies package ID, signature and native library entries before uploading a versioned APK.
 
 Do not merge this branch into `pixel-edition` to install it. Keep the stable branch and its app independent.

@@ -83,8 +83,8 @@ The performance acceptance targets are under 10 minutes at 896×960 and 3–4 mi
 ## Development workflow separation
 
 - **Pixel Edition V2 Dart FFI validation** runs on both `pixel-edition` and `pixel-v2-experimental` when `lib/native_engine_v2_bindings.dart` changes. It formats and analyzes only the isolated V2 adapter.
-- **Stable native engine builds** run from `pixel-edition` via `pixel-native-engine.yml`. **Experimental V2 native engine builds** run from `pixel-v2-experimental` via `pixel-v2-native-engine.yml`; that workflow also supports `workflow_call` from the manual APK release workflow. Both build pinned Android ARM64 CPU and Vulkan variants for Android API 28+.
-- The experimental APK workflow reuses the native build, stages only the V2 Vulkan build's libraries and verifies that the legacy CPU/Vulkan/OpenCL libraries remain present. This workflow is manual and has not produced an experimental APK yet.
+- **Stable native engine builds** run from `pixel-edition` via `pixel-native-engine.yml`. **Experimental V2 native engine builds** run from `pixel-v2-experimental` via `pixel-v2-native-engine.yml`; that workflow also supports `workflow_call` from the experimental APK workflow. Both build pinned Android ARM64 CPU and Vulkan variants for Android API 28+.
+- The experimental APK workflow runs automatically for selected source/build changes on `pixel-v2-experimental`, and can also be started manually. It reuses the V2 native build, stages only the Vulkan libraries, and verifies that the legacy CPU/Vulkan/OpenCL libraries remain present. A successful workflow is still required before an installable APK is available.
 
 
 ## Android API compatibility
