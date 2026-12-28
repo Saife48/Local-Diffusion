@@ -11,12 +11,6 @@ typedef _SdProgressNative = Void Function(
   Pointer<Void> userdata,
 );
 
-typedef _SdLogNative = Void Function(
-  Int32 level,
-  Pointer<Utf8> text,
-  Pointer<Void> userdata,
-);
-
 final class _SdGenerationProgress extends Struct {
   external Pointer<Utf8> stage;
   external Pointer<Utf8> detail;
@@ -69,26 +63,6 @@ final class _SdLora extends Struct {
 /// Never pass this library to the legacy FFIBindings class.
 class NativeEngineV2 {
   static SendPort? _progressPort;
-  static SendPort? _logPort;
-
-  @pragma('vm:entry-point')
-  static void _dispatchLog(
-    int level,
-    Pointer<Utf8> text,
-    Pointer<Void> userdata,
-  ) {
-    final port = _logPort;
-    if (port == null || text.address == 0) return;
-    try {
-      port.send({
-        'type': 'log',
-        'level': level,
-        'message': text.toDartString(),
-      });
-    } catch (_) {
-      // Never allow a Dart exception to cross the native callback boundary.
-    }
-  }
 
   @pragma('vm:entry-point')
   static void _dispatchProgress(
@@ -230,11 +204,6 @@ class NativeEngineV2 {
           Pointer<Void>,
           Pointer<_SdProgressOptions>,
         )>('sd_ctx_set_progress_callback');
-    _setLogCallback = _lib.lookupFunction<
-        Void Function(Pointer<NativeFunction<_SdLogNative>>, Pointer<Void>, Bool),
-        void Function(Pointer<NativeFunction<_SdLogNative>>, Pointer<Void>, bool)>(
-      'sd_set_log_callback',
-    );
     _cancelGeneration = _lib.lookupFunction<
         Void Function(Pointer<Void>, Int32),
         void Function(Pointer<Void>, int)>('sd_cancel_generation');
@@ -323,7 +292,6 @@ class NativeEngineV2 {
     Pointer<Void>,
     Pointer<_SdProgressOptions>,
   ) _ctxSetProgressCallback;
-  late final void Function(Pointer<NativeFunction<_SdLogNative>>, Pointer<Void>, bool) _setLogCallback;
   late final void Function(Pointer<Void>, int) _cancelGeneration;
   late final int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
       _generateNative;
@@ -741,8 +709,6 @@ class NativeEngineV2 {
       );
       if (progressPort != null) {
         _progressPort = progressPort;
-        _logPort = progressPort;
-        loadedContext._registerLogCallback();
         loadedContext._registerProgressCallback();
       }
       if (preloadModels) loadedContext.preloadModels();
@@ -761,17 +727,7 @@ class NativeEngineV2 {
         }
         _ctxFree(context);
       }
-      try {
-        _setLogCallback(
-          nullptr.cast<NativeFunction<_SdLogNative>>(),
-          nullptr,
-          true,
-        );
-      } catch (_) {
-        // Preserve the original model-load failure.
-      }
       NativeEngineV2._progressPort = null;
-      NativeEngineV2._logPort = null;
       rethrow;
     } finally {
       calloc.free(out);
@@ -1237,12 +1193,6 @@ class NativeEngineV2Context {
     _engine._check('Preload model components', status);
   }
 
-  void _registerLogCallback() {
-    _ensureOpen();
-    final callback = Pointer.fromFunction<_SdLogNative>(NativeEngineV2._dispatchLog);
-    _engine._setLogCallback(callback, nullptr, true);
-  }
-
   void cancelGeneration({bool finishCurrentImage = false}) {
     _ensureOpen();
     // SD_CANCEL_ALL = 0; SD_CANCEL_NEW_LATENTS = 1.
@@ -1545,17 +1495,9 @@ class NativeEngineV2Context {
     try {
       _clearProgressCallback();
     } finally {
-      try {
-        _engine._setLogCallback(
-          nullptr.cast<NativeFunction<_SdLogNative>>(),
-          nullptr,
-          true,
-        );
-      } finally {
-        NativeEngineV2._logPort = null;
-        _engine._ctxFree(_context);
-        _context = nullptr;
-      }
+      _engine._ctxFree(_context);
+      _context = nullptr;
+      NativeEngineV2._progressPort = null;
     }
   }
 }

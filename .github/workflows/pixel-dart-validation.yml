@@ -63,9 +63,6 @@ jobs:
           lib/native_engine_v2_bindings.dart
           lib/native_engine_v2_mappings.dart
           lib/native_engine_v2_platform.dart
-          lib/stable_diffusion_processor.dart
-          lib/img2img_processor.dart
-          lib/main.dart
           test/pixel_native_memory_policy_test.dart
           test/native_engine_v2_mappings_test.dart
           test/native_engine_v2_image_test.dart

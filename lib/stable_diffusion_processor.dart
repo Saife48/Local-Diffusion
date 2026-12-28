@@ -732,6 +732,9 @@ class StableDiffusionProcessor {
                 if ((message['inputIdImagesPath']?.toString() ?? '').trim().isNotEmpty) {
                   unsupported.add('PhotoMaker/reference-image conditioning');
                 }
+                if ((message['batchCount'] as int? ?? 1) > 1) {
+                  unsupported.add('multi-image batches');
+                }
                 if (message['controlImageData'] != null) {
                   unsupported.add('ControlNet input (control-type selection is not yet wired)');
                 }

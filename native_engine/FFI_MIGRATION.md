@@ -13,7 +13,7 @@ Status (December 28, 2026): the V2 Dart FFI adapter, explicit sampler/scheduler/
 - Outpainting using the app's pre-padded RGB image plus one-channel mask.
 - Optional RGB ControlNet input image, strength and caller-specified control type. Control type is not guessed; use the correct type for the selected model/input.
 - Explicit typed LoRA arrays (path, multiplier, high-noise flag) and typed textual-inversion embedding name/path arrays.
-- Progress callback relay for loading stages and per-step sampling progress, plus process-level native log forwarding.
+- Synchronous per-context progress callback relay for loading stages and per-step sampling progress. Native log callback registration is intentionally deferred: the current Dart callback bridge is not safe to invoke from the native output thread. Native errors use status codes and `sd_get_last_error` instead.
 - Cooperative cancellation (`SD_CANCEL_ALL` and `SD_CANCEL_NEW_LATENTS`) with an explicit reset before each new request; no borrowed preview tensors are retained.
 - Standalone upscaler context using `sd_upscaler_create` / `sd_upscale`, with native model scale reporting.
 - Image tensor shape/byte validation, copying native result memory into Dart-owned bytes, and conversion to Flutter RGBA8888.
@@ -57,7 +57,7 @@ Do not load a V2 shared library through the existing `FFIBindings` class. Native
 | Release an individually retained tensor | `sd_tensor_free` |
 | Native error detail | `sd_get_last_error` immediately after a failed status/accessor |
 | Progress | `sd_ctx_set_progress_callback` |
-| Logs | `sd_set_log_callback(callback, userdata, true)` |
+| Logs | Deferred; no native output-thread callback is registered. Errors are read synchronously using `sd_get_last_error`. |
 | Cancel generation | `sd_cancel_generation` |
 | Enumerate backend devices | `sd_list_devices` |
 | Upcaler context | `sd_upscaler_opt_create`, `sd_upscaler_create` |
@@ -125,8 +125,8 @@ The V2 documentation explicitly identifies PhotoMaker, ADetailer, IP-Adapter, SL
 
 - Register progress callbacks on an idle context and clear/replace them only while idle.
 - The progress callback is synchronous on the executing thread. Copy borrowed strings/fields immediately; do not keep raw pointers from the event.
-- Use the library output thread for log callbacks to serialize UI delivery. Keep callback user data valid until in-flight callbacks have completed.
-- Forward progress/log events to the Dart UI isolate through a send port. Never manipulate Flutter widgets from a native callback thread.
+- The current V2 Dart adapter does not register `sd_set_log_callback`. Do not bridge its native output-thread callback with `Pointer.fromFunction`; implement a safe native-owned/copying relay before enabling it.
+- Forward synchronous progress events to the Dart UI isolate through a send port after copying borrowed event fields. Never manipulate Flutter widgets from a native callback thread.
 - Preview tensors are borrowed; retain before keeping them past the callback, then release them explicitly.
 
 ## Acceptance tests before enabling V2
