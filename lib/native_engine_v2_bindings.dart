@@ -673,9 +673,30 @@ class NativeEngineV2 {
       if (preloadModels) loadedContext.preloadModels();
       return loadedContext;
     } catch (_) {
+      if (context.address != 0) {
+        try {
+          _ctxSetProgressCallback(
+            context,
+            nullptr.cast<NativeFunction<_SdProgressNative>>(),
+            nullptr,
+            nullptr,
+          );
+        } catch (_) {
+          // Preserve the original model-load failure.
+        }
+        _ctxFree(context);
+      }
+      try {
+        _setLogCallback(
+          nullptr.cast<NativeFunction<_SdLogNative>>(),
+          nullptr,
+          true,
+        );
+      } catch (_) {
+        // Preserve the original model-load failure.
+      }
       NativeEngineV2._progressPort = null;
       NativeEngineV2._logPort = null;
-      if (context.address != 0) _ctxFree(context);
       rethrow;
     } finally {
       calloc.free(out);
