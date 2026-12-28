@@ -115,6 +115,28 @@ class NativeEngineV2 {
     _setBool = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Utf8>, Bool),
         int Function(Pointer<Void>, Pointer<Utf8>, bool)>('sd_opt_set_bool');
+    _setTensor = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Void>),
+        int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Void>)>(
+      'sd_opt_set_tensor',
+    );
+    _tensorCreate = _lib.lookupFunction<
+        Pointer<Void> Function(
+          Int32,
+          UintPtr,
+          Pointer<Int64>,
+          Pointer<Void>,
+          UintPtr,
+        ),
+        Pointer<Void> Function(
+          int,
+          int,
+          Pointer<Int64>,
+          Pointer<Void>,
+          int,
+        )>('sd_tensor_create');
+    _tensorFree = _lib.lookupFunction<Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)>('sd_tensor_free');
     _ctxCreate = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
         int Function(Pointer<Void>, Pointer<Pointer<Void>>)>(
@@ -196,6 +218,9 @@ class NativeEngineV2 {
   late final int Function(Pointer<Void>, Pointer<Utf8>, int) _setInt;
   late final int Function(Pointer<Void>, Pointer<Utf8>, double) _setFloat;
   late final int Function(Pointer<Void>, Pointer<Utf8>, bool) _setBool;
+  late final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Void>) _setTensor;
+  late final Pointer<Void> Function(int, int, Pointer<Int64>, Pointer<Void>, int) _tensorCreate;
+  late final void Function(Pointer<Void>) _tensorFree;
   late final int Function(Pointer<Utf8>, int) _listDevices;
   late final int Function(Pointer<Void>, Pointer<Pointer<Void>>) _ctxCreate;
   late final void Function(Pointer<Void>) _ctxFree;
@@ -302,6 +327,67 @@ class NativeEngineV2 {
       _check('Set $key', _setBool(options, k, value));
     } finally {
       calloc.free(k);
+    }
+  }
+
+  /// Create a native U8 image tensor, set it on the options object, then
+  /// release the caller's tensor reference. The options object retains it.
+  void _putImageTensor(
+    Pointer<Void> options,
+    String key, {
+    required Uint8List bytes,
+    required int width,
+    required int height,
+    required int channels,
+  }) {
+    if (width < 1 || height < 1 || channels < 1 || channels > 4) {
+      throw ArgumentError('Invalid $key dimensions or channel count.');
+    }
+    final expectedBytes = width * height * channels;
+    if (bytes.length != expectedBytes) {
+      throw ArgumentError(
+        '$key requires $expectedBytes bytes for $width x $height x $channels, '
+        'received ${bytes.length}.',
+      );
+    }
+
+    final shape = calloc<Int64>(3);
+    final pixels = calloc<Uint8>(expectedBytes);
+    final tensorKey = _str(key);
+    Pointer<Void> tensor = nullptr;
+    try {
+      shape[0] = channels;
+      shape[1] = width;
+      shape[2] = height;
+      pixels.asTypedList(expectedBytes).setAll(0, bytes);
+
+      tensor = _tensorCreate(
+        1, // SD_TENSOR_U8
+        3,
+        shape,
+        pixels.cast<Void>(),
+        expectedBytes,
+      );
+      if (tensor.address == 0) {
+        final detail = _lastError();
+        throw StateError(
+          detail.address == 0
+              ? 'Could not create $key tensor.'
+              : detail.toDartString(),
+        );
+      }
+
+      // sd_opt_set_tensor retains the tensor on success. Free our original
+      // handle in finally, irrespective of setter outcome.
+      _check(
+        'Set $key tensor',
+        _setTensor(options, tensorKey, tensor),
+      );
+    } finally {
+      if (tensor.address != 0) _tensorFree(tensor);
+      calloc.free(tensorKey);
+      calloc.free(pixels);
+      calloc.free(shape);
     }
   }
 
@@ -470,6 +556,19 @@ class NativeEngineV2 {
     double? cacheErrorDecayRate,
     bool? cacheUseRelativeThreshold,
     bool? cacheResetErrorOnCompute,
+    Uint8List? initImageData,
+    int? initImageWidth,
+    int? initImageHeight,
+    int initImageChannels = 3,
+    Uint8List? maskImageData,
+    int? maskImageWidth,
+    int? maskImageHeight,
+    Uint8List? controlImageData,
+    int? controlImageWidth,
+    int? controlImageHeight,
+    double strength = 0.75,
+    double controlStrength = 0.9,
+    String controlType = 'canny',
   }) {
     if (prompt.trim().isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Cannot be empty.');
@@ -483,6 +582,29 @@ class NativeEngineV2 {
     if (batchCount < 1 || batchCount > 16) {
       throw RangeError.range(batchCount, 1, 16, 'batchCount');
     }
+    if (maskImageData != null && initImageData == null) {
+      throw ArgumentError('mask_image requires an init_image.');
+    }
+    if (initImageData != null) {
+      if (initImageWidth == null || initImageHeight == null) {
+        throw ArgumentError('Initial image width and height are required.');
+      }
+      if (maskImageData != null &&
+          (maskImageWidth != initImageWidth ||
+              maskImageHeight != initImageHeight)) {
+        throw ArgumentError('Mask dimensions must match the initial image.');
+      }
+    }
+    if (controlImageData != null &&
+        (controlImageWidth == null || controlImageHeight == null)) {
+      throw ArgumentError('Control image width and height are required.');
+    }
+    if (!strength.isFinite || strength < 0 || strength > 1) {
+      throw RangeError.range(strength, 0, 1, 'strength');
+    }
+    if (!controlStrength.isFinite || controlStrength < 0) {
+      throw RangeError('controlStrength must be finite and non-negative.');
+    }
 
     final options = _imageOptions();
     if (options.address == 0) {
@@ -495,6 +617,39 @@ class NativeEngineV2 {
       _putString(options, 'prompt', prompt);
       if (negativePrompt.isNotEmpty) {
         _putString(options, 'negative_prompt', negativePrompt);
+      }
+      if (initImageData != null) {
+        _putImageTensor(
+          options,
+          'init_image',
+          bytes: initImageData,
+          width: initImageWidth!,
+          height: initImageHeight!,
+          channels: initImageChannels,
+        );
+        _putFloat(options, 'strength', strength);
+      }
+      if (maskImageData != null) {
+        _putImageTensor(
+          options,
+          'mask_image',
+          bytes: maskImageData,
+          width: maskImageWidth!,
+          height: maskImageHeight!,
+          channels: 1,
+        );
+      }
+      if (controlImageData != null) {
+        _putImageTensor(
+          options,
+          'control_image',
+          bytes: controlImageData,
+          width: controlImageWidth!,
+          height: controlImageHeight!,
+          channels: 3,
+        );
+        _putFloat(options, 'control_strength', controlStrength);
+        _putString(options, 'control_type', controlType);
       }
       _putInt(options, 'width', width);
       _putInt(options, 'height', height);
@@ -701,6 +856,11 @@ class NativeEngineV2Context {
     double? cacheErrorDecayRate,
     bool? cacheUseRelativeThreshold,
     bool? cacheResetErrorOnCompute,
+    Uint8List? controlImageData,
+    int? controlImageWidth,
+    int? controlImageHeight,
+    double controlStrength = 0.9,
+    String controlType = 'canny',
   }) {
     _ensureOpen();
     return _engine._generate(
@@ -726,6 +886,132 @@ class NativeEngineV2Context {
       cacheErrorDecayRate: cacheErrorDecayRate,
       cacheUseRelativeThreshold: cacheUseRelativeThreshold,
       cacheResetErrorOnCompute: cacheResetErrorOnCompute,
+      controlImageData: controlImageData,
+      controlImageWidth: controlImageWidth,
+      controlImageHeight: controlImageHeight,
+      controlStrength: controlStrength,
+      controlType: controlType,
+    );
+  }
+
+  /// Image-to-image generation using the upstream init_image tensor path.
+  /// Call from the same worker isolate that owns this context.
+  List<NativeEngineV2Image> generateImageToImage({
+    required Uint8List initImageData,
+    required int initImageWidth,
+    required int initImageHeight,
+    int initImageChannels = 3,
+    required String prompt,
+    String negativePrompt = '',
+    required int width,
+    required int height,
+    int seed = -1,
+    int steps = 20,
+    String? sampler,
+    String? scheduler,
+    double? cfg,
+    double? distilledGuidance,
+    double? eta,
+    int? clipSkip,
+    double strength = 0.75,
+    Uint8List? controlImageData,
+    int? controlImageWidth,
+    int? controlImageHeight,
+    double controlStrength = 0.9,
+    String controlType = 'canny',
+    bool vaeTiling = false,
+  }) {
+    _ensureOpen();
+    return _engine._generate(
+      _context,
+      prompt: prompt,
+      negativePrompt: negativePrompt,
+      width: width,
+      height: height,
+      seed: seed,
+      steps: steps,
+      sampler: sampler,
+      scheduler: scheduler,
+      cfg: cfg,
+      distilledGuidance: distilledGuidance,
+      eta: eta,
+      clipSkip: clipSkip,
+      vaeTiling: vaeTiling,
+      initImageData: initImageData,
+      initImageWidth: initImageWidth,
+      initImageHeight: initImageHeight,
+      initImageChannels: initImageChannels,
+      strength: strength,
+      controlImageData: controlImageData,
+      controlImageWidth: controlImageWidth,
+      controlImageHeight: controlImageHeight,
+      controlStrength: controlStrength,
+      controlType: controlType,
+    );
+  }
+
+  /// Inpainting uses a grayscale [1,W,H] mask. A white mask matches the
+  /// existing app's default behavior when no custom mask has been provided.
+  List<NativeEngineV2Image> generateInpainting({
+    required Uint8List initImageData,
+    required int initImageWidth,
+    required int initImageHeight,
+    required String prompt,
+    String negativePrompt = '',
+    required int width,
+    required int height,
+    int seed = -1,
+    int steps = 20,
+    String? sampler,
+    String? scheduler,
+    double? cfg,
+    double? distilledGuidance,
+    double? eta,
+    int? clipSkip,
+    double strength = 0.75,
+    Uint8List? maskImageData,
+    Uint8List? controlImageData,
+    int? controlImageWidth,
+    int? controlImageHeight,
+    double controlStrength = 0.9,
+    String controlType = 'canny',
+    bool vaeTiling = false,
+  }) {
+    _ensureOpen();
+    final mask = maskImageData ??
+        Uint8List(initImageWidth * initImageHeight)..fillRange(
+          0,
+          initImageWidth * initImageHeight,
+          255,
+        );
+    return _engine._generate(
+      _context,
+      prompt: prompt,
+      negativePrompt: negativePrompt,
+      width: width,
+      height: height,
+      seed: seed,
+      steps: steps,
+      sampler: sampler,
+      scheduler: scheduler,
+      cfg: cfg,
+      distilledGuidance: distilledGuidance,
+      eta: eta,
+      clipSkip: clipSkip,
+      vaeTiling: vaeTiling,
+      initImageData: initImageData,
+      initImageWidth: initImageWidth,
+      initImageHeight: initImageHeight,
+      initImageChannels: 3,
+      maskImageData: mask,
+      maskImageWidth: initImageWidth,
+      maskImageHeight: initImageHeight,
+      strength: strength,
+      controlImageData: controlImageData,
+      controlImageWidth: controlImageWidth,
+      controlImageHeight: controlImageHeight,
+      controlStrength: controlStrength,
+      controlType: controlType,
     );
   }
 
