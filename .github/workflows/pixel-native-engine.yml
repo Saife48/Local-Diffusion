@@ -1,13 +1,6 @@
 name: Pixel Edition native engine builds
 
 on:
-  push:
-    branches:
-      - pixel-edition
-    paths:
-      - 'native_engine/**'
-      - 'lib/native_engine_v2_bindings.dart'
-      - '.github/workflows/pixel-native-engine.yml'
   workflow_dispatch:
 
 permissions:
@@ -54,6 +47,14 @@ jobs:
           path: native/stable-diffusion.cpp
           submodules: recursive
 
+      - name: Restore pinned native CMake build trees
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/native-cpu
+            build/native-vulkan
+          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v1
+
       - name: Install build tools
         shell: bash
         run: |
@@ -89,9 +90,9 @@ jobs:
                 echo "::error::Android NDK Vulkan loader library was not found."
                 exit 1
               fi
-              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-24                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=ON                 -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include"                 -DVulkan_LIBRARY="$VULKAN_LIBRARY"                 -DVulkan_GLSLC_EXECUTABLE="$RUNNER_TEMP/glslc"                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
+              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-28                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=ON                 -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include"                 -DVulkan_LIBRARY="$VULKAN_LIBRARY"                 -DVulkan_GLSLC_EXECUTABLE="$RUNNER_TEMP/glslc"                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
             else
-              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-24                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=OFF                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
+              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-28                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=OFF                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
             fi
 
             cmake --build "$BUILD_DIR" --config Release --parallel 2
@@ -114,7 +115,7 @@ jobs:
             fi
 
             "$LLVM_BIN/llvm-nm" -D --defined-only "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/exported-symbols.txt"
-            for symbol in sd_ctx_create sd_generate_image sd_result_get_image sd_tensor_data sd_get_num_physical_cores sd_commit; do
+            for symbol in sd_ctx_create sd_ctx_preload_models sd_generate_image sd_result_get_image sd_tensor_data sd_list_devices sd_get_num_physical_cores sd_commit; do
               if ! grep -Eq "[[:space:]]$symbol$" "$DIST_DIR/exported-symbols.txt"; then
                 echo "::error::Missing expected C API symbol: $symbol"
                 exit 1
@@ -129,7 +130,7 @@ jobs:
           Pixel Edition experimental native engine
           Backend: $BACKEND
           ABI: arm64-v8a
-          Android API: 24
+          Android API: 28
           NDK: 27.1.12297006
           Upstream repository: https://github.com/leejet/stable-diffusion.cpp
           Upstream commit: 400a53052b71177602590abfb33f8a39829d7d0a
@@ -137,6 +138,8 @@ jobs:
           Unique ELF SONAME: $V2_SONAME (keeps legacy libstable-diffusion.so isolated)
           CPU variants: GGML runtime-dispatched CPU backends
           KleidiAI: enabled
+          Backend preference: first available Vulkan device, then CPU
+          OpenCL: not built for this Pixel/Mali V2 configuration
           OpenMP: disabled; GGML native thread pool is used
           Integration status: NOT integrated into the Flutter app
           Compatibility: current Pixel Edition Dart FFI expects the older legacy C API.

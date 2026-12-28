@@ -14,7 +14,6 @@ on:
       - 'assets/**'
       - 'scripts/**'
       - 'PIXEL_EDITION_CHANGELOG.md'
-      - 'PIXEL_EDITION_PERFORMANCE_NOTES.md'
       - '!lib/native_engine_v2_bindings.dart'
       - '!native_engine/**'
       - '!.github/workflows/pixel-native-engine.yml'

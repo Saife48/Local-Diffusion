@@ -1,10 +1,22 @@
 # Native engine V2 FFI migration plan
 
-Status: isolated Text-to-Image Dart FFI adapter added in source; not connected to the production app. Dart static analysis has passed. Native build, runtime validation and device testing are pending.
+Status: isolated Text-to-Image V2 Dart FFI adapter is being expanded; it is not connected to the production app. The original basic adapter passed Flutter analysis, while the new device-discovery, preload and additional generation-option changes are pending their own analyzer run. Native CPU/Vulkan builds, runtime validation and device testing are pending.
+
+## Current isolated adapter scope
+
+The prepared adapter supports:
+- Runtime device enumeration through `sd_list_devices`.
+- Automatic preference for an available Vulkan device, with CPU fallback; explicit CPU/Vulkan selection is also supported.
+- Single-checkpoint and diffusion-model path selection.
+- Model preloading before the host reports the model ready.
+- Text-to-Image prompt, negative prompt, dimensions, seed, sampler, scheduler, steps, batch count, CFG, distilled guidance, eta, clip skip and optional VAE tiling.
+- Image tensor shape/byte validation, copying native result memory into Dart-owned storage, and conversion to Flutter RGBA8888.
+
+The adapter remains isolated from production. Progress/log callback bridging, cancellation, LoRA/embedding support, image-editing tensors, ControlNet, PhotoMaker/DGL and actual runtime library packaging are not complete.
 
 ## Backend priority from initial device observation
 
-On 2026-12-28 the device owner informally reported roughly 120 seconds per step on the existing CPU backend versus roughly 50 seconds per step on the existing Vulkan backend with the same model/settings. The reported ratio is approximately 2.4×, but it is not a controlled benchmark. The third backend option, likely OpenCL, reportedly crashes while loading the model; its exact label must be confirmed. Prioritise validating Vulkan on Mali-G710, keep CPU as fallback, and do not include OpenCL in the V2 runtime path until proven compatible.
+On 2026-12-28 the device owner informally reported roughly 120 seconds per step on the existing CPU backend versus roughly 50 seconds per step on the existing Vulkan backend with the same model/settings. The reported ratio is approximately 2.4×, but it is not a controlled benchmark. The third backend option is OpenCL in the current app UI and reportedly crashes while loading the model. Prioritise validating Vulkan on Mali-G710, keep CPU as fallback, and exclude OpenCL from the V2 runtime path until compatibility is demonstrated.
 
 ## Implemented first adapter milestone
 
@@ -121,3 +133,8 @@ The V2 documentation explicitly identifies PhotoMaker, ADetailer, IP-Adapter, SL
 - Approximately 600×600: 3–4 minutes at 10–15 steps.
 
 These are user acceptance targets, not measured results or promises. The 600×600 target requires substantially more than a small compiler improvement; GPU acceleration or a major reduction in per-step model compute may be necessary. Thermal throttling can erase gains from additional CPU threads.
+
+
+## Android API requirement for V2 native libraries
+
+The pinned upstream FFmpeg process helper uses `posix_spawn` and `posix_spawn_file_actions_*`. Android's NDK headers expose these only when compiling for API 28 or newer. Therefore, experimental V2 shared libraries target Android API 28. This does **not** raise the Flutter APK's minimum SDK; the app must gate V2 library loading on Android API 28+ and retain the legacy engine on older Android versions. Pixel 7 Pro with Android 16 meets this requirement.

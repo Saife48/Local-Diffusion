@@ -1,0 +1,41 @@
+name: Pixel Edition V2 Dart FFI validation
+
+on:
+  push:
+    branches:
+      - pixel-edition
+    paths:
+      - 'lib/native_engine_v2_bindings.dart'
+      - '.github/workflows/pixel-native-ffi-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixel-native-ffi-check
+  cancel-in-progress: true
+
+jobs:
+  analyze-v2-ffi:
+    name: Analyze isolated V2 Dart FFI adapter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out Pixel Edition
+        uses: actions/checkout@v6
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      - name: Analyze V2 adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          dart format lib/native_engine_v2_bindings.dart
+          flutter analyze lib/native_engine_v2_bindings.dart

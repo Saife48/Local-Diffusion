@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 /// Isolated bindings for the pinned opaque-options stable-diffusion.cpp API.
+/// The packaged V2 native library requires Android API 28 or newer.
 /// Never pass this library to the legacy FFIBindings class.
 class NativeEngineV2 {
   NativeEngineV2._(this._lib) {
@@ -24,6 +25,9 @@ class NativeEngineV2 {
     _setFloat = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Utf8>, Double),
         int Function(Pointer<Void>, Pointer<Utf8>, double)>('sd_opt_set_float');
+    _setBool = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Utf8>, Bool),
+        int Function(Pointer<Void>, Pointer<Utf8>, bool)>('sd_opt_set_bool');
     _ctxCreate = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
         int Function(Pointer<Void>, Pointer<Pointer<Void>>)>(
@@ -31,6 +35,10 @@ class NativeEngineV2 {
     );
     _ctxFree = _lib.lookupFunction<Void Function(Pointer<Void>),
         void Function(Pointer<Void>)>('sd_ctx_free');
+    _ctxPreloadModels = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>(
+      'sd_ctx_preload_models',
+    );
     _generateNative = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
         int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)>(
@@ -56,10 +64,28 @@ class NativeEngineV2 {
         int Function(Pointer<Void>)>('sd_tensor_byte_size');
     _tensorData = _lib.lookupFunction<Pointer<Void> Function(Pointer<Void>),
         Pointer<Void> Function(Pointer<Void>)>('sd_tensor_data');
+    _listDevices = _lib.lookupFunction<
+        UintPtr Function(Pointer<Utf8>, UintPtr),
+        int Function(Pointer<Utf8>, int)>('sd_list_devices');
   }
 
-  factory NativeEngineV2.open(String libraryPath) =>
-      NativeEngineV2._(DynamicLibrary.open(libraryPath));
+  static const int minimumAndroidApiLevel = 28;
+
+  /// Open the separately packaged V2 library only after the host has checked
+  /// Build.VERSION.SDK_INT. V2's FFmpeg helper references posix_spawn APIs
+  /// that are unavailable below Android API 28.
+  factory NativeEngineV2.open(
+    String libraryPath, {
+    required int androidApiLevel,
+  }) {
+    if (androidApiLevel < minimumAndroidApiLevel) {
+      throw UnsupportedError(
+        'Native Engine V2 requires Android API $minimumAndroidApiLevel or newer; '
+        'this device reports API $androidApiLevel.',
+      );
+    }
+    return NativeEngineV2._(DynamicLibrary.open(libraryPath));
+  }
 
   final DynamicLibrary _lib;
   late final Pointer<Void> Function() _ctxOptions;
@@ -69,8 +95,11 @@ class NativeEngineV2 {
       _setString;
   late final int Function(Pointer<Void>, Pointer<Utf8>, int) _setInt;
   late final int Function(Pointer<Void>, Pointer<Utf8>, double) _setFloat;
+  late final int Function(Pointer<Void>, Pointer<Utf8>, bool) _setBool;
+  late final int Function(Pointer<Utf8>, int) _listDevices;
   late final int Function(Pointer<Void>, Pointer<Pointer<Void>>) _ctxCreate;
   late final void Function(Pointer<Void>) _ctxFree;
+  late final int Function(Pointer<Void>) _ctxPreloadModels;
   late final int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
       _generateNative;
   late final void Function(Pointer<Void>) _resultFree;
@@ -97,6 +126,37 @@ class NativeEngineV2 {
 
   Pointer<Utf8> _str(String value) =>
       value.toNativeUtf8(allocator: calloc);
+
+  /// Return the exact device names accepted by the pinned native C API.
+  /// Each row has the form `name<TAB>description`.
+  List<NativeEngineV2Device> listDevices() {
+    final requiredBytes = _listDevices(nullptr.cast<Utf8>(), 0);
+    if (requiredBytes <= 0) return const <NativeEngineV2Device>[];
+    final buffer = calloc<Uint8>(requiredBytes + 1);
+    try {
+      final written = _listDevices(buffer.cast<Utf8>(), requiredBytes + 1);
+      if (written > requiredBytes) {
+        throw StateError('Native device list grew while it was being read.');
+      }
+      final text = buffer.cast<Utf8>().toDartString();
+      return text
+          .split(String.fromCharCode(10))
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .map((line) {
+        final separator = line.indexOf(String.fromCharCode(9));
+        if (separator < 1) {
+          return NativeEngineV2Device(name: line, description: '');
+        }
+        return NativeEngineV2Device(
+          name: line.substring(0, separator).trim(),
+          description: line.substring(separator + 1).trim(),
+        );
+      }).toList(growable: false);
+    } finally {
+      calloc.free(buffer);
+    }
+  }
 
   void _putString(Pointer<Void> options, String key, String value) {
     final k = _str(key);
@@ -130,11 +190,23 @@ class NativeEngineV2 {
     }
   }
 
+  void _putBool(Pointer<Void> options, String key, bool value) {
+    final k = _str(key);
+    try {
+      _check('Set $key', _setBool(options, k, value));
+    } finally {
+      calloc.free(k);
+    }
+  }
+
   /// Creates an opaque, lazy model context.
   /// Run this and generation from a worker isolate, not the UI isolate.
   NativeEngineV2Context loadModel({
     required String modelPath,
     int threads = 4,
+    String? backend,
+    bool isDiffusionModelType = false,
+    bool preloadModels = true,
   }) {
     if (modelPath.trim().isEmpty) {
       throw ArgumentError.value(modelPath, 'modelPath', 'Cannot be empty.');
@@ -142,6 +214,55 @@ class NativeEngineV2 {
     if (threads < 1 || threads > 64) {
       throw RangeError.range(threads, 1, 64, 'threads');
     }
+
+    NativeEngineV2Device? selectedDevice;
+    if (backend != null) {
+      final requested = backend.toLowerCase();
+      if (!requested.startsWith('cpu') && !requested.startsWith('vulkan')) {
+        throw ArgumentError.value(
+          backend,
+          'backend',
+          'Only CPU and Vulkan devices are supported by this Pixel Edition V2 build.',
+        );
+      }
+      for (final device in listDevices()) {
+        final name = device.name.toLowerCase();
+        final matches = requested == 'vulkan'
+            ? name.startsWith('vulkan')
+            : requested == 'cpu'
+                ? name.startsWith('cpu')
+                : name == requested;
+        if (matches) {
+          selectedDevice = device;
+          break;
+        }
+      }
+    } else {
+      final devices = listDevices();
+      for (final device in devices) {
+        if (device.name.toLowerCase().startsWith('vulkan')) {
+          selectedDevice = device;
+          break;
+        }
+      }
+      if (selectedDevice == null) {
+        for (final device in devices) {
+          if (device.name.toLowerCase() == 'cpu') {
+            selectedDevice = device;
+            break;
+          }
+        }
+      }
+    }
+    if (selectedDevice == null) {
+      final names = listDevices().map((device) => device.name).join(', ');
+      throw ArgumentError(
+        backend == null
+            ? 'No Vulkan or CPU device was found. Available devices: $names'
+            : 'Backend device "$backend" is unavailable. Available devices: $names',
+      );
+    }
+    final resolvedBackend = selectedDevice.name;
 
     final options = _ctxOptions();
     if (options.address == 0) {
@@ -151,7 +272,8 @@ class NativeEngineV2 {
     out.value = nullptr;
     Pointer<Void> context = nullptr;
     try {
-      _putString(options, 'model_path', modelPath);
+      _putString(options, isDiffusionModelType ? 'diffusion_model_path' : 'model_path', modelPath);
+      _putString(options, 'backend', resolvedBackend);
       _putInt(options, 'n_threads', threads);
       final status = _ctxCreate(options, out);
       if (status != 0) _fail('Create model context', status);
@@ -159,7 +281,9 @@ class NativeEngineV2 {
       if (context.address == 0) {
         throw StateError('sd_ctx_create returned a null context.');
       }
-      return NativeEngineV2Context._(this, context);
+      final loadedContext = NativeEngineV2Context._(this, context, resolvedBackend);
+      if (preloadModels) loadedContext.preloadModels();
+      return loadedContext;
     } catch (_) {
       if (context.address != 0) _ctxFree(context);
       rethrow;
@@ -177,11 +301,14 @@ class NativeEngineV2 {
     required int height,
     int seed = -1,
     int steps = 20,
+    int batchCount = 1,
     String? sampler,
+    String? scheduler,
     double? cfg,
     double? distilledGuidance,
     double? eta,
     int? clipSkip,
+    bool vaeTiling = false,
   }) {
     if (prompt.trim().isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Cannot be empty.');
@@ -191,6 +318,9 @@ class NativeEngineV2 {
     }
     if (steps < 1 || steps > 250) {
       throw RangeError.range(steps, 1, 250, 'steps');
+    }
+    if (batchCount < 1 || batchCount > 16) {
+      throw RangeError.range(batchCount, 1, 16, 'batchCount');
     }
 
     final options = _imageOptions();
@@ -209,9 +339,14 @@ class NativeEngineV2 {
       _putInt(options, 'height', height);
       _putInt(options, 'seed', seed);
       _putInt(options, 'sample.steps', steps);
+      _putInt(options, 'batch_count', batchCount);
       if (sampler != null && sampler.isNotEmpty) {
         _putString(options, 'sample.method', sampler);
       }
+      if (scheduler != null && scheduler.isNotEmpty) {
+        _putString(options, 'sample.scheduler', scheduler);
+      }
+      if (vaeTiling) _putBool(options, 'vae_tiling.enabled', true);
       if (cfg != null) _putFloat(options, 'sample.guidance.txt_cfg', cfg);
       if (distilledGuidance != null) {
         _putFloat(
@@ -283,14 +418,29 @@ class NativeEngineV2 {
   }
 }
 
+class NativeEngineV2Device {
+  const NativeEngineV2Device({required this.name, required this.description});
+  final String name;
+  final String description;
+}
+
 /// Owns one V2 context. Close it when the loaded model is no longer needed.
 class NativeEngineV2Context {
-  NativeEngineV2Context._(this._engine, this._context);
+  NativeEngineV2Context._(this._engine, this._context, this.backend);
 
   final NativeEngineV2 _engine;
+  final String backend;
   Pointer<Void> _context;
 
   bool get isClosed => _context.address == 0;
+
+  /// Load model components now so model-loading errors are reported before
+  /// the UI marks the model as ready. This must only run while the context is idle.
+  void preloadModels() {
+    _ensureOpen();
+    final status = _engine._ctxPreloadModels(_context);
+    _engine._check('Preload model components', status);
+  }
 
   List<NativeEngineV2Image> generateTextToImage({
     required String prompt,
@@ -299,13 +449,16 @@ class NativeEngineV2Context {
     required int height,
     int seed = -1,
     int steps = 20,
+    int batchCount = 1,
     String? sampler,
+    String? scheduler,
     double? cfg,
     double? distilledGuidance,
     double? eta,
     int? clipSkip,
+    bool vaeTiling = false,
   }) {
-    if (isClosed) throw StateError('Native V2 context is closed.');
+    _ensureOpen();
     return _engine._generate(
       _context,
       prompt: prompt,
@@ -314,12 +467,19 @@ class NativeEngineV2Context {
       height: height,
       seed: seed,
       steps: steps,
+      batchCount: batchCount,
       sampler: sampler,
+      scheduler: scheduler,
       cfg: cfg,
       distilledGuidance: distilledGuidance,
       eta: eta,
       clipSkip: clipSkip,
+      vaeTiling: vaeTiling,
     );
+  }
+
+  void _ensureOpen() {
+    if (isClosed) throw StateError('Native V2 context is already closed.');
   }
 
   void close() {
@@ -341,6 +501,32 @@ class NativeEngineV2Image {
   final int height;
   final int channels;
   final Uint8List bytes;
+
+  /// Convert native interleaved U8 pixels to Flutter RGBA8888.
+  Uint8List toRgba8888() {
+    final pixelCount = width * height;
+    if (channels == 4) return Uint8List.fromList(bytes);
+    if (channels != 1 && channels != 3) {
+      throw FormatException('Unsupported image channel count: $channels.');
+    }
+    final rgba = Uint8List(pixelCount * 4);
+    for (var pixel = 0; pixel < pixelCount; pixel++) {
+      final source = pixel * channels;
+      final target = pixel * 4;
+      if (channels == 1) {
+        final gray = bytes[source];
+        rgba[target] = gray;
+        rgba[target + 1] = gray;
+        rgba[target + 2] = gray;
+      } else {
+        rgba[target] = bytes[source];
+        rgba[target + 1] = bytes[source + 1];
+        rgba[target + 2] = bytes[source + 2];
+      }
+      rgba[target + 3] = 255;
+    }
+    return rgba;
+  }
 }
 
 class NativeEngineV2Exception implements Exception {

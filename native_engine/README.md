@@ -49,3 +49,15 @@ These are diagnostic native libraries, **not APKs and not drop-in replacements**
 5. Compare the original CPU engine, new CPU/KleidiAI build and Vulkan on the same Pixel 7 Pro model, seed, sampler, dimensions and starting thermal state.
 
 The performance acceptance targets are under 10 minutes at 896×960 and 3–4 minutes around 600×600 at 10–15 steps. These are targets, not measured results. No speed improvement should be claimed until repeatable measurements are recorded on the actual device.
+
+
+## Development workflow separation
+
+- **Pixel Edition V2 Dart FFI validation** runs automatically when `lib/native_engine_v2_bindings.dart` changes. It formats and analyzes only the isolated V2 adapter.
+- **Pixel Edition native engine builds** is manual-only. It builds the pinned Android ARM64 CPU and Vulkan variants and caches their CMake build trees for repeat runs.
+- Neither workflow replaces the libraries in the production APK. Integration and APK packaging remain separate until the FFI and mode-parity checks are complete.
+
+
+## Android API compatibility
+
+The experimental V2 native libraries are built for Android API 28 (Android 9) or newer because upstream's FFmpeg process helper uses `posix_spawn`, which the Android NDK exposes only when targeting API 28+. The existing Flutter APK minimum SDK is not raised. Pixel Edition must check the device API before loading V2; on older Android versions, keep using the legacy engine.
