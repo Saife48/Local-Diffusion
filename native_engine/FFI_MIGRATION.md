@@ -14,9 +14,10 @@ Status: isolated V2 Dart FFI adapter passes Flutter static analysis, but is not 
 - Optional RGB ControlNet input image, strength and caller-specified control type. Control type is not guessed; use the correct type for the selected model/input.
 - Explicit typed LoRA arrays (path, multiplier, high-noise flag) and typed textual-inversion embedding name/path arrays.
 - Progress callback relay for loading stages and per-step sampling progress; no borrowed preview tensors are retained.
+- Standalone upscaler context using `sd_upscaler_create` / `sd_upscale`, with native model scale reporting.
 - Image tensor shape/byte validation, copying native result memory into Dart-owned bytes, and conversion to Flutter RGBA8888.
 
-The adapter remains isolated from production. Log callback forwarding, cancellation, preview tensor lifetime, native upscaler support, automatic LoRA-tag/path resolution, full PhotoMaker/DGL and SLG coverage, output-orientation fixtures, runtime library packaging, and worker-isolate integration remain future work. Unsupported generation settings/modes must continue using the legacy engine until a parity adapter is implemented.
+The adapter remains isolated from production. Log callback forwarding, cancellation, preview tensor lifetime, automatic LoRA-tag/path resolution, full PhotoMaker/DGL and SLG coverage, output-orientation fixtures, runtime library packaging, and worker-isolate integration remain future work. Unsupported generation settings/modes must continue using the legacy engine until a parity adapter is implemented.
 
 
 ## Current isolated adapter scope
@@ -104,7 +105,7 @@ Image tensors are U8 with three dimensions described as [channels, width, height
 | Scribble-to-Image | ControlNet with `control_type=scribble` | Direct V2 candidate |
 | LoRA | `sd_opt_set_loras` | Typed request option added; automatic prompt-tag/path resolution and parity tests pending |
 | Textual inversion / embeddings | `sd_opt_set_embeddings` and context `embeddings` | Typed context options added; file discovery and parity tests pending |
-| Upscaler | `sd_upscaler_create` and `sd_upscale` | Direct V2 candidate |
+| Upscaler | `sd_upscaler_create` and `sd_upscale` | Isolated adapter method added; runtime and output parity tests pending |
 | PhotoMaker | Current C API documents this as an explicit DGL workflow, not a direct C generation option | Keep legacy fallback until DGL support is implemented |
 | SLG / advanced legacy sampling extensions | Some former direct options are absent and require DGL or a documented replacement | Keep legacy fallback until verified |
 | Prompt Tools, presets, history, themes, thermal/RAM display | Flutter application layer | Preserve without engine-specific changes |

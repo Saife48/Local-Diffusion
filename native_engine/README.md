@@ -43,7 +43,7 @@ These are diagnostic native libraries, **not APKs and not drop-in replacements**
 ## Integration sequence
 
 1. Port the Dart FFI boundary to the opaque-options/tensor-results API, or build a compatibility adapter.
-2. Preserve text-to-image, Img2Img, Inpainting, Outpainting, ControlNet, Scribble, PhotoMaker, upscaling, callbacks and memory ownership.
+2. Preserve text-to-image, Img2Img, Inpainting, Outpainting, ControlNet, Scribble, PhotoMaker, upscaling, callbacks and memory ownership. The isolated adapter now covers T2I, Img2Img, Inpainting, Outpainting, tensor-based ControlNet inputs, typed LoRA/embedding descriptors, and the standalone upscaler API; runtime parity and PhotoMaker/SLG DGL support remain unfinished.
 3. Add backend self-identification and runtime capability reporting.
 4. Validate the new native API and build the Flutter APK only after source-level checks pass.
 5. Compare the original CPU engine, new CPU/KleidiAI build and Vulkan on the same Pixel 7 Pro model, seed, sampler, dimensions and starting thermal state.

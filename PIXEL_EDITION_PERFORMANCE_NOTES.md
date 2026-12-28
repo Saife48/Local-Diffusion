@@ -82,3 +82,8 @@ The isolated V2 Dart adapter now passes Flutter static analysis for:
 - Copying native output tensor bytes to Dart-owned memory before releasing the result.
 
 This is adapter/static-analysis coverage only. It is not yet wired into the app, not loaded with an actual model, and not exercised on the Pixel. Native Vulkan/CPU artifacts have not yet passed final packaging checks.
+
+
+## V2 standalone upscaler adapter
+
+The isolated V2 Dart adapter now contains a separate upscaler context using the pinned `sd_upscaler_create` / `sd_upscale` API. It accepts an RGB U8 input tensor, uses the selected CPU/Vulkan device, and records the actual native scale. This has passed Flutter static analysis, but has not been loaded with an upscaler model or tested on the Pixel.
