@@ -33,6 +33,7 @@ class PixelEditionPreferences extends ChangeNotifier {
   String _accentKey = 'blue';
   bool _amoledBlack = false;
   String _performanceProfile = 'balanced';
+  bool _vulkanMemorySaver = true;
   final Map<String, int> _modelThreadOverrides = {};
   bool _loaded = false;
 
@@ -40,6 +41,7 @@ class PixelEditionPreferences extends ChangeNotifier {
   String get accentKey => _accentKey;
   bool get amoledBlack => _amoledBlack;
   String get performanceProfile => _performanceProfile;
+  bool get vulkanMemorySaver => _vulkanMemorySaver;
   bool get isLoaded => _loaded;
   Map<String, int> get modelThreadOverrides =>
       Map<String, int>.unmodifiable(_modelThreadOverrides);
@@ -159,6 +161,10 @@ class PixelEditionPreferences extends ChangeNotifier {
             _performanceProfile = profile;
           }
           _amoledBlack = decoded['amoledBlack'] == true;
+          final rawVulkanMemorySaver = decoded['vulkanMemorySaver'];
+          if (rawVulkanMemorySaver is bool) {
+            _vulkanMemorySaver = rawVulkanMemorySaver;
+          }
           final rawModelOverrides = decoded['modelThreadOverrides'];
           if (rawModelOverrides is Map) {
             for (final entry in rawModelOverrides.entries) {
@@ -197,6 +203,7 @@ class PixelEditionPreferences extends ChangeNotifier {
           'accent': _accentKey,
           'amoledBlack': _amoledBlack,
           'performanceProfile': _performanceProfile,
+          'vulkanMemorySaver': _vulkanMemorySaver,
           'modelThreadOverrides': _modelThreadOverrides,
         }),
         flush: true,
@@ -237,6 +244,13 @@ class PixelEditionPreferences extends ChangeNotifier {
       return;
     }
     _performanceProfile = value;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setVulkanMemorySaver(bool value) async {
+    if (value == _vulkanMemorySaver) return;
+    _vulkanMemorySaver = value;
     notifyListeners();
     await _save();
   }

@@ -11,6 +11,11 @@ The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The 
 - Added persistent per-model CPU worker overrides. Model filenames are matched case-insensitively, with the global CPU profile used for models without an override. The setting is shared by Text-to-Image, Img2Img-family modes and the upscaler.
 - Added the Pixel Edition Settings entry to all generation-mode drawers and the upscaler.
 
+### Vulkan memory management
+- Added an optional, persistent Vulkan Memory Saver profile, enabled by default. It only applies when Vulkan is the backend actually loaded in the inference isolate.
+- In that profile, CLIP and VAE components are kept on CPU, ControlNet is kept on CPU when configured, and VAE tiling is enabled automatically. The main diffusion graph remains on Vulkan; this is intended to reduce component/VAE allocation peaks, not to guarantee that high-resolution denoising will fit or that the UI will remain perfectly smooth.
+- CPU backend behavior is unchanged. The profile can be disabled in Pixel Edition Settings; changes apply after reloading the model.
+
 ### Image-generation workflow
 - Added optional Inpainting mask feathering (0–24 output pixels). The app applies a Gaussian blur to the final cropped/resized and optionally inverted mask immediately before generation; radius 0 preserves the original mask. Processing runs on a background Dart isolate, and feather radius is saved in Inpainting presets.
 - Added reusable, mode-specific generation presets to Text-to-Image, Img2Img, Inpainting, Outpainting, Scribble-to-Image and PhotoMaker. Each mode has its own preset list, so identically named presets cannot overwrite another mode's settings.

@@ -209,6 +209,18 @@ class PixelSettingsPage extends StatelessWidget {
                         'A Vulkan or OpenCL library loading successfully does not by itself prove that Mali-G710 inference is accelerated. Keep CPU as the known baseline until the same model and settings are benchmarked on each backend.',
                         style: TextStyle(fontSize: 12),
                       ),
+                      const SizedBox(height: 14),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: preferences.vulkanMemorySaver,
+                        onChanged: (value) {
+                          preferences.setVulkanMemorySaver(value);
+                        },
+                        title: const Text('Vulkan memory saver'),
+                        subtitle: const Text(
+                          'When Vulkan is active, keep CLIP and VAE on CPU, move ControlNet to CPU when loaded, and enable VAE tiling automatically. This can reduce peak GPU allocations, but may slow text-encoder and VAE work. The main diffusion steps still run on Vulkan, so this cannot guarantee a stutter-free phone. Reload the model after changing.',
+                        ),
+                      ),
                     ],
                   ),
                 ),

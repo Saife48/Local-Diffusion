@@ -12,6 +12,7 @@ import 'ffi_bindings.dart';
 import 'stable_diffusion_service.dart';
 import 'sd_image.dart';
 import 'pixel_edition_preferences.dart';
+import 'pixel_native_memory_policy.dart';
 
 // Global variables for the isolate
 SendPort? _globalSendPort;
@@ -250,6 +251,8 @@ class StableDiffusionProcessor {
             'stackedIdEmbedDir': stackedIdEmbedDir,
             'clipSkip': clipSkip,
             'vaeTiling': vaeTiling,
+            'vulkanMemorySaver':
+                PixelEditionPreferences.instance.vulkanMemorySaver,
             'controlNetPath': controlNetPath,
             'isDiffusionModelType': isDiffusionModelType, // Pass the flag
             'cpuThreads': cpuThreads,
@@ -424,6 +427,20 @@ class StableDiffusionProcessor {
               final nThreads = configuredThreads > 0
                   ? configuredThreads
                   : FFIBindings.getCores();
+              final memoryPolicy = PixelNativeMemoryPolicy.resolve(
+                backend: FFIBindings.getCurrentBackend(),
+                vulkanMemorySaver: message['vulkanMemorySaver'] == true,
+                manualVaeTiling: message['vaeTiling'] == true,
+                hasControlNet: message['controlNetPath'] != null &&
+                    message['controlNetPath'].toString().trim().isNotEmpty,
+              );
+              print(
+                'Native memory policy: backend=${FFIBindings.getCurrentBackend()}, '
+                'VAE tiling=${memoryPolicy.vaeTiling}, '
+                'CLIP on CPU=${memoryPolicy.keepClipOnCpu}, '
+                'ControlNet on CPU=${memoryPolicy.keepControlNetOnCpu}, '
+                'VAE on CPU=${memoryPolicy.keepVaeOnCpu}',
+              );
 
               ctx = FFIBindings.newSdCtx(
                 modelPathUtf8, // 1
@@ -437,17 +454,17 @@ class StableDiffusionProcessor {
                 loraDirUtf8, // 9
                 embedDirUtf8, // 10
                 stackedIdEmbedDirUtf8, // 11
-                false, // 12 vae_decode_only (Assuming false, make configurable if needed)
-                message['vaeTiling'], // 13
+                false, // 12 vae_decode_only (preserve existing mode behavior)
+                memoryPolicy.vaeTiling, // 13 VAE tiling (auto for safe Vulkan)
                 false, // 14 free_params_immediately
                 nThreads, // 15 n_threads
                 mapModelTypeToIndex(
                     SDType.values[message['modelType']]), // 16 wtype
                 0, // 17 rng_type (STD_DEFAULT_RNG)
                 message['schedule'], // 18 schedule
-                false, // 19 keep_clip_on_cpu
-                false, // 20 keep_control_net_cpu
-                false, // 21 keep_vae_on_cpu
+                memoryPolicy.keepClipOnCpu, // 19 keep_clip_on_cpu
+                memoryPolicy.keepControlNetOnCpu, // 20 keep_control_net_cpu
+                memoryPolicy.keepVaeOnCpu, // 21 keep_vae_on_cpu
                 message['useFlashAttention'], // 22 diffusion_flash_attn
               );
 
