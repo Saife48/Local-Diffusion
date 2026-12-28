@@ -13,24 +13,13 @@ Status: isolated V2 Dart FFI adapter passes Flutter static analysis, but is not 
 - Outpainting using the app's pre-padded RGB image plus one-channel mask.
 - Optional RGB ControlNet input image, strength and caller-specified control type. Control type is not guessed; use the correct type for the selected model/input.
 - Explicit typed LoRA arrays (path, multiplier, high-noise flag) and typed textual-inversion embedding name/path arrays.
-- Progress callback relay for loading stages and per-step sampling progress; no borrowed preview tensors are retained.
+- Progress callback relay for loading stages and per-step sampling progress, plus process-level native log forwarding.
+- Cooperative cancellation (`SD_CANCEL_ALL` and `SD_CANCEL_NEW_LATENTS`) with an explicit reset before each new request; no borrowed preview tensors are retained.
 - Standalone upscaler context using `sd_upscaler_create` / `sd_upscale`, with native model scale reporting.
 - Image tensor shape/byte validation, copying native result memory into Dart-owned bytes, and conversion to Flutter RGBA8888.
 
-The adapter remains isolated from production. Log callback forwarding, cancellation, preview tensor lifetime, automatic LoRA-tag/path resolution, full PhotoMaker/DGL and SLG coverage, output-orientation fixtures, runtime library packaging, and worker-isolate integration remain future work. Unsupported generation settings/modes must continue using the legacy engine until a parity adapter is implemented.
+The adapter remains isolated from production. Preview tensor lifetime, automatic LoRA-tag/path resolution, full PhotoMaker/DGL and SLG coverage, output-orientation fixtures, runtime library packaging, and worker-isolate/UI integration remain future work. Unsupported generation settings/modes must continue using the legacy engine until a parity adapter is implemented.
 
-
-## Current isolated adapter scope
-
-The prepared adapter supports:
-- Runtime device enumeration through `sd_list_devices`.
-- Automatic preference for an available Vulkan device, with CPU fallback; explicit CPU/Vulkan selection is also supported.
-- Single-checkpoint and diffusion-model path selection.
-- Model preloading before the host reports the model ready.
-- Text-to-Image prompt, negative prompt, dimensions, seed, sampler, scheduler, steps, batch count, CFG, distilled guidance, eta, clip skip and optional VAE tiling.
-- Image tensor shape/byte validation, copying native result memory into Dart-owned storage, and conversion to Flutter RGBA8888.
-
-The adapter remains isolated from production. Progress/log callback bridging, cancellation, LoRA/embedding support, image-editing tensors, ControlNet, PhotoMaker/DGL and actual runtime library packaging are not complete.
 
 ## Backend priority from initial device observation
 
