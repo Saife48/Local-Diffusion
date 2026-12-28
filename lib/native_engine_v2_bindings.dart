@@ -438,6 +438,7 @@ class NativeEngineV2 {
       if (preloadModels) loadedContext.preloadModels();
       return loadedContext;
     } catch (_) {
+      NativeEngineV2._progressPort = null;
       if (context.address != 0) _ctxFree(context);
       rethrow;
     } finally {
@@ -734,9 +735,13 @@ class NativeEngineV2Context {
 
   void close() {
     if (isClosed) return;
-    _clearProgressCallback();
-    _engine._ctxFree(_context);
-    _context = nullptr;
+    try {
+      _clearProgressCallback();
+    } finally {
+      // Always release the native model context, even if callback removal fails.
+      _engine._ctxFree(_context);
+      _context = nullptr;
+    }
   }
 }
 
