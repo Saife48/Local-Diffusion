@@ -59,7 +59,7 @@ jobs:
           path: |
             build/native-cpu
             build/native-vulkan
-          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v1
+          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v2-vulkanhpp
 
       - name: Install build tools
         shell: bash
@@ -68,6 +68,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libvulkan-dev spirv-headers patchelf
           bash native/stable-diffusion.cpp/scripts/ci-vulkan.sh install "$RUNNER_TEMP/glslc"
+
+          # GGML Vulkan includes the C++ Vulkan-Hpp wrapper, which Android NDK
+          # sysroots do not ship. Use the Khronos headers matching the pinned
+          # glslc SDK version and stage them into the NDK sysroot for cross-builds.
+          git clone --depth 1 --branch v1.4.328 https://github.com/KhronosGroup/Vulkan-Headers.git "$RUNNER_TEMP/Vulkan-Headers"
+          NDK_SYSROOT="$ANDROID_HOME/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          mkdir -p "$NDK_SYSROOT/usr/include"
+          cp -a "$RUNNER_TEMP/Vulkan-Headers/include/vulkan" "$NDK_SYSROOT/usr/include/"
+          test -f "$NDK_SYSROOT/usr/include/vulkan/vulkan.hpp"
+          test -f "$NDK_SYSROOT/usr/include/vulkan/vulkan.h"
 
       - name: Build CPU and Vulkan variants for Android ARM64
         shell: bash
@@ -151,6 +161,7 @@ jobs:
           ABI: arm64-v8a
           Android API: 28
           NDK: 27.1.12297006
+          Vulkan-Headers: KhronosGroup Vulkan-Headers v1.4.328
           Upstream repository: https://github.com/leejet/stable-diffusion.cpp
           Upstream commit: 400a53052b71177602590abfb33f8a39829d7d0a
           C API: opaque-options / tensor-results API
