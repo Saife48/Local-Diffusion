@@ -568,7 +568,7 @@ class NativeEngineV2 {
     int? controlImageHeight,
     double strength = 0.75,
     double controlStrength = 0.9,
-    String controlType = 'canny',
+    String? controlType,
   }) {
     if (prompt.trim().isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Cannot be empty.');
@@ -649,7 +649,9 @@ class NativeEngineV2 {
           channels: 3,
         );
         _putFloat(options, 'control_strength', controlStrength);
-        _putString(options, 'control_type', controlType);
+        if (controlType != null && controlType.isNotEmpty) {
+          _putString(options, 'control_type', controlType);
+        }
       }
       _putInt(options, 'width', width);
       _putInt(options, 'height', height);
@@ -860,7 +862,7 @@ class NativeEngineV2Context {
     int? controlImageWidth,
     int? controlImageHeight,
     double controlStrength = 0.9,
-    String controlType = 'canny',
+    String? controlType,
   }) {
     _ensureOpen();
     return _engine._generate(
@@ -918,7 +920,7 @@ class NativeEngineV2Context {
     int? controlImageWidth,
     int? controlImageHeight,
     double controlStrength = 0.9,
-    String controlType = 'canny',
+    String? controlType,
     bool vaeTiling = false,
   }) {
     _ensureOpen();
@@ -974,16 +976,17 @@ class NativeEngineV2Context {
     int? controlImageWidth,
     int? controlImageHeight,
     double controlStrength = 0.9,
-    String controlType = 'canny',
+    String? controlType,
     bool vaeTiling = false,
   }) {
     _ensureOpen();
     final mask = maskImageData ??
-        Uint8List(initImageWidth * initImageHeight)..fillRange(
-          0,
-          initImageWidth * initImageHeight,
-          255,
-        );
+        (Uint8List(initImageWidth * initImageHeight)
+          ..fillRange(
+            0,
+            initImageWidth * initImageHeight,
+            255,
+          ));
     return _engine._generate(
       _context,
       prompt: prompt,
@@ -1012,6 +1015,61 @@ class NativeEngineV2Context {
       controlImageHeight: controlImageHeight,
       controlStrength: controlStrength,
       controlType: controlType,
+    );
+  }
+
+  /// Outpainting uses a pre-padded RGB input image and a one-channel mask
+  /// marking the newly padded region white (255). This maps to the same native
+  /// init_image + mask_image path as inpainting.
+  List<NativeEngineV2Image> generateOutpainting({
+    required Uint8List paddedImageData,
+    required int paddedWidth,
+    required int paddedHeight,
+    required Uint8List maskImageData,
+    required String prompt,
+    String negativePrompt = '',
+    required int width,
+    required int height,
+    int seed = -1,
+    int steps = 20,
+    String? sampler,
+    String? scheduler,
+    double? cfg,
+    double? distilledGuidance,
+    double? eta,
+    int? clipSkip,
+    double strength = 0.75,
+    Uint8List? controlImageData,
+    int? controlImageWidth,
+    int? controlImageHeight,
+    double controlStrength = 0.9,
+    String? controlType,
+    bool vaeTiling = false,
+  }) {
+    return generateInpainting(
+      initImageData: paddedImageData,
+      initImageWidth: paddedWidth,
+      initImageHeight: paddedHeight,
+      prompt: prompt,
+      negativePrompt: negativePrompt,
+      width: width,
+      height: height,
+      seed: seed,
+      steps: steps,
+      sampler: sampler,
+      scheduler: scheduler,
+      cfg: cfg,
+      distilledGuidance: distilledGuidance,
+      eta: eta,
+      clipSkip: clipSkip,
+      strength: strength,
+      maskImageData: maskImageData,
+      controlImageData: controlImageData,
+      controlImageWidth: controlImageWidth,
+      controlImageHeight: controlImageHeight,
+      controlStrength: controlStrength,
+      controlType: controlType,
+      vaeTiling: vaeTiling,
     );
   }
 
