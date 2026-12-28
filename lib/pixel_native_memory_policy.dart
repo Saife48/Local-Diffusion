@@ -1,3 +1,4 @@
+/// Internal policy for reducing peak Vulkan component allocations on Pixel devices.
 /// Memory placement policy for the legacy native engine on Pixel Edition.
 ///
 /// This only changes component placement when Vulkan is the backend actually
