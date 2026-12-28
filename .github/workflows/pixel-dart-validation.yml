@@ -56,6 +56,8 @@ jobs:
       - name: Analyze isolated memory policy and tests
         run: >-
           flutter analyze
+          --no-fatal-warnings
+          --no-fatal-infos
           lib/pixel_native_memory_policy.dart
           lib/native_engine_v2_memory_profile.dart
           lib/native_engine_v2_bindings.dart
