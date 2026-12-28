@@ -54,7 +54,7 @@ The performance acceptance targets are under 10 minutes at 896×960 and 3–4 mi
 ## Development workflow separation
 
 - **Pixel Edition V2 Dart FFI validation** runs automatically when `lib/native_engine_v2_bindings.dart` changes. It formats and analyzes only the isolated V2 adapter.
-- **Pixel Edition native engine builds** is manual-only. It builds the pinned Android ARM64 CPU and Vulkan variants and caches their CMake build trees for repeat runs.
+- **Pixel Edition native engine builds** runs automatically only when its build recipe or a native patch changes (and also supports manual dispatch). It builds the pinned Android ARM64 CPU and Vulkan variants for Android API 28+ and caches their CMake build trees for repeat runs.
 - Neither workflow replaces the libraries in the production APK. Integration and APK packaging remain separate until the FFI and mode-parity checks are complete.
 
 

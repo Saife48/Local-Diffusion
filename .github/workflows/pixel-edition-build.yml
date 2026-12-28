@@ -7,7 +7,6 @@ on:
     branches:
       - pixel-edition
     paths:
-      - '.github/workflows/pixel-edition-build.yml'
       - 'pubspec.yaml'
       - 'lib/**'
       - 'android/**'

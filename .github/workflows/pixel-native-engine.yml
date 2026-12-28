@@ -1,6 +1,12 @@
 name: Pixel Edition native engine builds
 
 on:
+  push:
+    branches:
+      - pixel-edition
+    paths:
+      - '.github/workflows/pixel-native-engine.yml'
+      - 'native_engine/patches/**'
   workflow_dispatch:
 
 permissions:
