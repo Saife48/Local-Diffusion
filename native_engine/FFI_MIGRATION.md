@@ -1,0 +1,115 @@
+# Native engine V2 FFI migration plan
+
+Status: design/source mapping only. The V2 API is not connected to the Flutter app yet.
+
+Pinned engine source: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/tree/400a53052b71177602590abfb33f8a39829d7d0a)
+
+## Why a second FFI implementation is required
+
+The bundled engine currently uses the legacy C ABI: `new_sd_ctx`, `txt2img`, `img2img`, public `sd_image_t` buffers and legacy upscaler calls. The pinned modern engine exposes opaque option objects, explicit status codes, immutable tensors and `sd_result_t` ownership.
+
+Do not load a V2 shared library through the existing `FFIBindings` class. Native signatures, data structures, result ownership and callback registration differ. Keep the existing engine available as the compatibility fallback until V2 feature coverage and tests are complete.
+
+## Core API mapping
+
+| Existing app responsibility | V2 C API |
+| --- | --- |
+| Create model context | `sd_ctx_opt_create`, typed `sd_opt_set_*`, `sd_ctx_create` |
+| Release model context | `sd_ctx_free` |
+| Change model options while idle | `sd_ctx_set_model_options` |
+| Preload model weights | `sd_ctx_preload_models` |
+| Generate image/batch | `sd_img_gen_opt_create`, `sd_generate_image` |
+| Read generated images | `sd_result_get_image_count`, `sd_result_get_image` |
+| Read image dimensions/bytes | `sd_tensor_rank`, `sd_tensor_dim`, `sd_tensor_byte_size`, `sd_tensor_data` |
+| Release all generated results | `sd_result_free` |
+| Release an individually retained tensor | `sd_tensor_free` |
+| Native error detail | `sd_get_last_error` immediately after a failed status/accessor |
+| Progress | `sd_ctx_set_progress_callback` |
+| Logs | `sd_set_log_callback(callback, userdata, true)` |
+| Cancel generation | `sd_cancel_generation` |
+| Enumerate backend devices | `sd_list_devices` |
+| Upcaler context | `sd_upscaler_opt_create`, `sd_upscaler_create` |
+| Upscale image | `sd_upscale_opt_create`, `sd_upscale` |
+
+Every setter status must be checked. If a setter fails, preserve and report its diagnostic before making another status/accessor call.
+
+## Core option mapping
+
+### Context / model loading
+
+- `model_path`, `diffusion_model_path`, `clip_l_path`, `clip_g_path`, `t5xxl_path`, `vae_path`, `taesd_path`
+- `control_net_path`, `embeddings`, `loras`
+- `n_threads`, `wtype`, `backend`, `params_backend`
+- `diffusion_flash_attn`, `flash_attn`, `flash_attn_mode`
+- `vae_tiling.enabled`, `vae_conv_direct`, `diffusion_conv_direct`
+- Optional memory controls: `max_ram`, `max_vram`, `enable_mmap`, `auto_fit`, `segmented_compute`
+
+Do not hardcode Tensor G2 instruction flags or CPU affinity. Prefer GGML's runtime-dispatched CPU variants and verify which variant is selected at runtime.
+
+### Image generation
+
+- Common: `prompt`, `negative_prompt`, `width`, `height`, `seed`, `batch_count`, `clip_skip`
+- Sampling: `sample.method`, `sample.scheduler`, `sample.steps`, `sample.eta`
+- Guidance: `sample.guidance.txt_cfg`, `sample.guidance.img_cfg`, `sample.guidance.distilled_guidance`
+- Input/editing: `init_image`, `mask_image`, `strength`
+- ControlNet: `control_image`, `control_strength`, `control_type`
+- References/LoRA: `ref_images`, `loras`
+- TAE/VAE: `vae_tiling.*`
+- Hires pass: `hires.*`
+
+Image tensors are U8 with three dimensions described as [channels, width, height]. The upstream documentation says channels are interleaved; validate the exact RGB byte order and orientation with a small known-color fixture before wiring previews or saving images.
+
+## Feature parity and fallback policy
+
+| Pixel Edition feature | V2 integration route | Initial policy |
+| --- | --- | --- |
+| Text-to-Image | `sd_generate_image` | Direct V2 candidate |
+| Img2Img | `init_image` + `strength` | Direct V2 candidate |
+| Inpainting | `init_image` + `mask_image` + `strength` | Direct V2 candidate |
+| Outpainting | Compose padded image/mask, then image generation | Verify current padding semantics before port |
+| ControlNet | `control_net_path` + `control_image` + `control_strength` + `control_type` | Direct V2 candidate |
+| Scribble-to-Image | ControlNet with `control_type=scribble` | Direct V2 candidate |
+| LoRA | `sd_opt_set_loras` | Direct V2 candidate |
+| Textual inversion / embeddings | `sd_opt_set_embeddings` and context `embeddings` | Direct V2 candidate |
+| Upscaler | `sd_upscaler_create` and `sd_upscale` | Direct V2 candidate |
+| PhotoMaker | Current C API documents this as an explicit DGL workflow, not a direct C generation option | Keep legacy fallback until DGL support is implemented |
+| SLG / advanced legacy sampling extensions | Some former direct options are absent and require DGL or a documented replacement | Keep legacy fallback until verified |
+| Prompt Tools, presets, history, themes, thermal/RAM display | Flutter application layer | Preserve without engine-specific changes |
+
+The V2 documentation explicitly identifies PhotoMaker, ADetailer, IP-Adapter, SLG and some advanced features as DGL workflows rather than old direct C handles. Do not silently disable those features when using V2. A per-mode engine capability/fallback decision is required.
+
+## Ownership and memory rules
+
+1. Create input tensors with `sd_tensor_create(SD_TENSOR_U8, 3, shape, pixels, byteCount)`. This copies the supplied pixels.
+2. After `sd_opt_set_tensor` succeeds, the option object retains its own tensor reference. The caller can release its original tensor handle with `sd_tensor_free`.
+3. Keep the option object alive until `sd_generate_image` returns; then it can be freed.
+4. The `sd_result_t` owns output images independently from the model context. The image tensor and its data pointer are borrowed views valid until `sd_result_free`.
+5. Read dimensions and byte count from the tensor; never assume the requested output size was returned unchanged.
+6. Copy output bytes into Dart-owned memory before freeing the result, or explicitly retain the tensor and later free that retained reference.
+7. Never call `malloc.free` / `calloc.free` on an image pointer owned by V2. Release V2 results and tensor handles only through their matching V2 APIs.
+8. All native generation errors must return status plus `sd_get_last_error()`; null output pointers are not sufficient error reporting.
+
+## Callback rules
+
+- Register progress callbacks on an idle context and clear/replace them only while idle.
+- The progress callback is synchronous on the executing thread. Copy borrowed strings/fields immediately; do not keep raw pointers from the event.
+- Use the library output thread for log callbacks to serialize UI delivery. Keep callback user data valid until in-flight callbacks have completed.
+- Forward progress/log events to the Dart UI isolate through a send port. Never manipulate Flutter widgets from a native callback thread.
+- Preview tensors are borrowed; retain before keeping them past the callback, then release them explicitly.
+
+## Acceptance tests before enabling V2
+
+1. Verify every required exported symbol in both native variants and inspect all ELF dependencies.
+2. C smoke test: create context, set one model path, query capability, generate a 64×64/low-step test image if the model supports it, copy pixels, free result, free context.
+3. Dart FFI test: status/error propagation, byte counts, RGB channel order, row/column orientation, result cleanup and repeated-generation memory stability.
+4. Regression matrix: Text-to-Image, Img2Img, Inpainting, Outpainting, ControlNet, Scribble, LoRA, embeddings and upscaler.
+5. Test PhotoMaker/SLG fallback selection. Do not send a V2 request for a mode that has not passed its parity test.
+6. Only after source tests pass, build a debug/test APK. Keep release/APK packaging separate until the native adapter is stable.
+7. Benchmark the same model, quantization, sampler, seed, resolution, steps, backend and cooled starting condition on the Pixel 7 Pro. Record step time, total generation time, CPU frequencies/utilization, thermal zones, available RAM, swap/zRAM and output correctness.
+
+## Performance acceptance targets
+
+- 896×960: under 10 minutes.
+- Approximately 600×600: 3–4 minutes at 10–15 steps.
+
+These are user acceptance targets, not measured results or promises. The 600×600 target requires substantially more than a small compiler improvement; GPU acceleration or a major reduction in per-step model compute may be necessary. Thermal throttling can erase gains from additional CPU threads.

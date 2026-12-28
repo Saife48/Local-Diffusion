@@ -19,6 +19,8 @@ The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The 
 - Added local Prompt Tools to all six generation modes. Style phrases and common negative-prompt starters append to existing text; they do not overwrite it and use no network service.
 - Added a private custom prompt snippet library: save named positive- or negative-prompt fragments, append them in any generation mode, and delete them when no longer needed.
 
+- Added a manual-only experimental Android ARM64 native-engine build workflow for upstream stable-diffusion.cpp CPU/KleidiAI and Vulkan variants. These artifacts use a newer opaque-options/tensor-results C API and are not compatible with the app's current legacy FFI; no native library has been replaced and no APK was built.
+- Added a native FFI migration plan documenting direct feature parity, DGL-only legacy features, tensor/result ownership, callbacks and required regression tests.
 ### Validation still required
 - These unreleased changes have not been compiled or run on the Pixel 7 Pro.
 - CPU worker profiles are unbenchmarked starting points, not proven fastest settings. They change the inference worker count only; they do not pin CPU affinity, change clocks, governors, voltage or kernel parameters.
