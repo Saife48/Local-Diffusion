@@ -1,12 +1,99 @@
 import 'dart:ffi';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+
+typedef _SdProgressNative = Void Function(
+  Pointer<_SdGenerationProgress> event,
+  Pointer<Void> userdata,
+);
+
+final class _SdGenerationProgress extends Struct {
+  external Pointer<Utf8> stage;
+  external Pointer<Utf8> detail;
+  external Pointer<Utf8> unit;
+  @Int64()
+  external int completed;
+  @Int64()
+  external int total;
+  external Pointer<Void> stageData;
+}
+
+final class _SdSamplingProgress extends Struct {
+  @Int32()
+  external int samplePass;
+  @Float()
+  external double stepSeconds;
+}
+
+final class _SdPreviewOptions extends Struct {
+  external Pointer<Utf8> mode;
+  @Int32()
+  external int interval;
+  @Bool()
+  external bool denoised;
+  @Bool()
+  external bool noisy;
+}
+
+final class _SdProgressOptions extends Struct {
+  @Bool()
+  external bool consoleProgress;
+  external _SdPreviewOptions preview;
+}
 
 /// Isolated bindings for the pinned opaque-options stable-diffusion.cpp API.
 /// The packaged V2 native library requires Android API 28 or newer.
 /// Never pass this library to the legacy FFIBindings class.
 class NativeEngineV2 {
+  static SendPort? _progressPort;
+
+  @pragma('vm:entry-point')
+  static void _dispatchProgress(
+    Pointer<_SdGenerationProgress> event,
+    Pointer<Void> userdata,
+  ) {
+    final port = _progressPort;
+    if (port == null || event.address == 0) return;
+    try {
+      final value = event.ref;
+      String readText(Pointer<Utf8> pointer) =>
+          pointer.address == 0 ? '' : pointer.toDartString();
+      final stage = readText(value.stage);
+      final detail = readText(value.detail);
+      final unit = readText(value.unit);
+      if (stage == 'sampling' && value.total > 0) {
+        var stepSeconds = 0.0;
+        var samplePass = 1;
+        if (value.stageData.address != 0) {
+          final sample = value.stageData.cast<_SdSamplingProgress>().ref;
+          stepSeconds = sample.stepSeconds;
+          samplePass = sample.samplePass;
+        }
+        port.send({
+          'type': 'progress',
+          'step': value.completed,
+          'steps': value.total,
+          'time': stepSeconds,
+          'samplePass': samplePass,
+          'stage': stage,
+        });
+      } else {
+        port.send({
+          'type': 'stage',
+          'stage': stage,
+          'detail': detail,
+          'unit': unit,
+          'completed': value.completed,
+          'total': value.total,
+        });
+      }
+    } catch (_) {
+      // Native callbacks must never allow Dart exceptions to cross the C ABI.
+    }
+  }
+
   NativeEngineV2._(this._lib) {
     _ctxOptions = _lib.lookupFunction<Pointer<Void> Function(),
         Pointer<Void> Function()>('sd_ctx_opt_create');
@@ -39,6 +126,19 @@ class NativeEngineV2 {
         Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>(
       'sd_ctx_preload_models',
     );
+    _ctxSetProgressCallback = _lib.lookupFunction<
+        Int32 Function(
+          Pointer<Void>,
+          Pointer<NativeFunction<_SdProgressNative>>,
+          Pointer<Void>,
+          Pointer<_SdProgressOptions>,
+        ),
+        int Function(
+          Pointer<Void>,
+          Pointer<NativeFunction<_SdProgressNative>>,
+          Pointer<Void>,
+          Pointer<_SdProgressOptions>,
+        )>('sd_ctx_set_progress_callback');
     _generateNative = _lib.lookupFunction<
         Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
         int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)>(
@@ -100,6 +200,12 @@ class NativeEngineV2 {
   late final int Function(Pointer<Void>, Pointer<Pointer<Void>>) _ctxCreate;
   late final void Function(Pointer<Void>) _ctxFree;
   late final int Function(Pointer<Void>) _ctxPreloadModels;
+  late final int Function(
+    Pointer<Void>,
+    Pointer<NativeFunction<_SdProgressNative>>,
+    Pointer<Void>,
+    Pointer<_SdProgressOptions>,
+  ) _ctxSetProgressCallback;
   late final int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
       _generateNative;
   late final void Function(Pointer<Void>) _resultFree;
@@ -216,6 +322,7 @@ class NativeEngineV2 {
     String? paramsBackend,
     bool flashAttention = false,
     bool diffusionFlashAttention = false,
+    SendPort? progressPort,
     bool preloadModels = true,
   }) {
     if (modelPath.trim().isEmpty) {
@@ -324,6 +431,10 @@ class NativeEngineV2 {
         throw StateError('sd_ctx_create returned a null context.');
       }
       final loadedContext = NativeEngineV2Context._(this, context, resolvedBackend);
+      if (progressPort != null) {
+        _progressPort = progressPort;
+        loadedContext._registerProgressCallback();
+      }
       if (preloadModels) loadedContext.preloadModels();
       return loadedContext;
     } catch (_) {
@@ -525,6 +636,48 @@ class NativeEngineV2Context {
     _engine._check('Preload model components', status);
   }
 
+  void _registerProgressCallback() {
+    _ensureOpen();
+    final options = calloc<_SdProgressOptions>();
+    final previewMode = 'none'.toNativeUtf8(allocator: calloc);
+    try {
+      options.ref.consoleProgress = false;
+      options.ref.preview.mode = previewMode;
+      options.ref.preview.interval = 0;
+      options.ref.preview.denoised = false;
+      options.ref.preview.noisy = false;
+      final callback =
+          Pointer.fromFunction<_SdProgressNative>(NativeEngineV2._dispatchProgress);
+      final status = _engine._ctxSetProgressCallback(
+        _context,
+        callback,
+        nullptr,
+        options,
+      );
+      _engine._check('Register generation progress callback', status);
+    } finally {
+      calloc.free(previewMode);
+      calloc.free(options);
+    }
+  }
+
+  void _clearProgressCallback() {
+    if (isClosed) return;
+    try {
+      final nullCallback =
+          nullptr.cast<NativeFunction<_SdProgressNative>>();
+      final status = _engine._ctxSetProgressCallback(
+        _context,
+        nullCallback,
+        nullptr,
+        nullptr,
+      );
+      _engine._check('Clear generation progress callback', status);
+    } finally {
+      NativeEngineV2._progressPort = null;
+    }
+  }
+
   List<NativeEngineV2Image> generateTextToImage({
     required String prompt,
     String negativePrompt = '',
@@ -581,6 +734,7 @@ class NativeEngineV2Context {
 
   void close() {
     if (isClosed) return;
+    _clearProgressCallback();
     _engine._ctxFree(_context);
     _context = nullptr;
   }
