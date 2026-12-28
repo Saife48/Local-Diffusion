@@ -412,12 +412,13 @@ class StableDiffusionProcessor {
         switch (message['command']) {
           case 'initialize':
             if (useV2) {
+              var v2Threads = 1;
               try {
                 final requestedBackend =
                     (args['nativeEngineV2Backend']?.toString() ?? 'vulkan')
                         .toLowerCase();
                 final configuredThreads = message['cpuThreads'] as int? ?? 0;
-                final v2Threads = (configuredThreads > 0
+                v2Threads = (configuredThreads > 0
                         ? configuredThreads
                         : Platform.numberOfProcessors)
                     .clamp(1, 64)
