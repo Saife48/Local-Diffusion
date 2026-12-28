@@ -266,6 +266,13 @@ class NativeEngineV2 {
     _listDevices = _lib.lookupFunction<
         UintPtr Function(Pointer<Utf8>, UintPtr),
         int Function(Pointer<Utf8>, int)>('sd_list_devices');
+    _deviceMemory = _lib.lookupFunction<
+        Bool Function(Pointer<Utf8>, Pointer<UintPtr>, Pointer<UintPtr>),
+        bool Function(Pointer<Utf8>, Pointer<UintPtr>, Pointer<UintPtr>)>(
+      'sd_device_memory',
+    );
+    _systemInfo = _lib.lookupFunction<Pointer<Utf8> Function(),
+        Pointer<Utf8> Function()>('sd_get_system_info');
   }
 
   static const int minimumAndroidApiLevel = 28;
@@ -329,6 +336,12 @@ class NativeEngineV2 {
   late final int Function(Pointer<Void>, int) _tensorDim;
   late final int Function(Pointer<Void>) _tensorBytes;
   late final Pointer<Void> Function(Pointer<Void>) _tensorData;
+  late final bool Function(
+    Pointer<Utf8>,
+    Pointer<UintPtr>,
+    Pointer<UintPtr>,
+  ) _deviceMemory;
+  late final Pointer<Utf8> Function() _systemInfo;
 
   Never _fail(String operation, int status) {
     final pointer = _lastError();
@@ -373,6 +386,37 @@ class NativeEngineV2 {
       }).toList(growable: false);
     } finally {
       calloc.free(buffer);
+    }
+  }
+
+  /// Native device/system summary reported by the pinned backend build.
+  /// This is diagnostic metadata, not a per-core CPU or GPU utilization metric.
+  String get systemInfo {
+    final pointer = _systemInfo();
+    return pointer.address == 0 ? '' : pointer.toDartString();
+  }
+
+  /// Query backend-reported device memory. Vulkan values can be estimates when
+  /// the driver does not expose VK_EXT_memory_budget; null means the device name
+  /// was not found by the native backend.
+  NativeEngineV2DeviceMemory? deviceMemory(String deviceName) {
+    final normalizedName = deviceName.trim();
+    if (normalizedName.isEmpty) {
+      throw ArgumentError.value(deviceName, 'deviceName', 'Cannot be empty.');
+    }
+    final name = _str(normalizedName);
+    final freeBytes = calloc<UintPtr>();
+    final totalBytes = calloc<UintPtr>();
+    try {
+      if (!_deviceMemory(name, freeBytes, totalBytes)) return null;
+      return NativeEngineV2DeviceMemory(
+        freeBytes: freeBytes.value,
+        totalBytes: totalBytes.value,
+      );
+    } finally {
+      calloc.free(totalBytes);
+      calloc.free(freeBytes);
+      calloc.free(name);
     }
   }
 
@@ -640,9 +684,15 @@ class NativeEngineV2 {
         // Unsupported Vulkan attention kernels fall back to ordinary attention.
         _putString(options, 'attn_type', 'auto,diffusion=flash');
       }
-      if (memoryProfile.useSegmentedCompute) {
-        // The pinned engine uses segmentation only when it can form a valid plan.
-        _putString(options, 'segmented_compute', 'on');
+      if (memoryProfile.useLiveVramBudget) {
+        // "0" asks the native planner to use current backend-reported free VRAM.
+        _putString(options, 'max_vram', '0');
+      }
+      final segmentedMode = memoryProfile.segmentedComputeMode;
+      if (segmentedMode != null) {
+        // Keep the upstream memory-aware planner; forcing "on" can add extra
+        // GPU submissions and reduce throughput on workloads that fit at once.
+        _putString(options, 'segmented_compute', segmentedMode);
       }
       if (memoryProfile.useDirectVaeConvolution) {
         _putString(options, 'conv_direct_mode', 'auto,vae=on');
@@ -1508,6 +1558,25 @@ class NativeEngineV2Context {
       }
     }
   }
+}
+
+class NativeEngineV2DeviceMemory {
+  const NativeEngineV2DeviceMemory({
+    required this.freeBytes,
+    required this.totalBytes,
+  });
+
+  final int freeBytes;
+  final int totalBytes;
+
+  bool get hasReading => totalBytes > 0;
+  double get freeGiB => freeBytes / (1024 * 1024 * 1024);
+  double get totalGiB => totalBytes / (1024 * 1024 * 1024);
+  double get freePercent => totalBytes <= 0
+      ? 0
+      : (freeBytes / totalBytes * 100).clamp(0, 100).toDouble();
+  double get usedGiB =>
+      ((totalBytes - freeBytes).clamp(0, totalBytes)) / (1024 * 1024 * 1024);
 }
 
 class NativeEngineV2Image {

@@ -82,7 +82,8 @@ void main() {
 
       expect(profile.forceVaeTiling, isTrue);
       expect(profile.useFlashAttention, isTrue);
-      expect(profile.useSegmentedCompute, isTrue);
+      expect(profile.segmentedComputeMode, 'auto');
+      expect(profile.useLiveVramBudget, isTrue);
       expect(profile.useDirectVaeConvolution, isFalse);
     });
 
@@ -95,7 +96,8 @@ void main() {
 
       expect(profile.forceVaeTiling, isFalse);
       expect(profile.useFlashAttention, isFalse);
-      expect(profile.useSegmentedCompute, isFalse);
+      expect(profile.segmentedComputeMode, isNull);
+      expect(profile.useLiveVramBudget, isFalse);
       expect(profile.useDirectVaeConvolution, isFalse);
     });
 
@@ -118,7 +120,8 @@ void main() {
 
       expect(profile.forceVaeTiling, isFalse);
       expect(profile.useFlashAttention, isFalse);
-      expect(profile.useSegmentedCompute, isFalse);
+      expect(profile.segmentedComputeMode, isNull);
+      expect(profile.useLiveVramBudget, isFalse);
       expect(profile.useDirectVaeConvolution, isFalse);
     });
   });

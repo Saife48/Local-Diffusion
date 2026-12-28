@@ -29,6 +29,11 @@ The `pixel-edition` branch is now targeting V1.4.0 (Android versionCode 6). The 
 
 - Added a manual-only experimental Android ARM64 native-engine build workflow for upstream stable-diffusion.cpp CPU/KleidiAI and Vulkan variants. These artifacts use a newer opaque-options/tensor-results C API and are not compatible with the app's current legacy FFI; no native library has been replaced and no APK was built.
 - Added a native FFI migration plan documenting direct feature parity, DGL-only legacy features, tensor/result ownership, callbacks and required regression tests.
+- Successfully built the isolated Android ARM64 CPU/KleidiAI and Vulkan V2 native libraries in GitHub Actions run #13 on December 28, 2026. Both passed the workflow's ABI, expected-symbol, SONAME and `$ORIGIN` runpath checks. The artifact is [Pixel-Native-Engines-arm64](https://github.com/Saife48/Local-Diffusion/actions/runs/52298798273/artifacts/18053486490). These are experimental libraries, not an APK or production replacement; no Pixel runtime or performance test has been performed.
+- Updated V2 Vulkan memory policy to request current free-memory budgeting (`max_vram=0`) and retain upstream memory-aware segmentation (`segmented_compute=auto`) rather than force segmentation. Flash attention stays on automatic capability selection, VAE tiling remains in the memory-saver profile, and direct VAE convolution remains opt-in.
+- Added isolated native diagnostics for backend system information and per-device free/total memory through `sd_get_system_info` and `sd_device_memory`. Static validation is required before any runtime integration.
+- CPU build uses GGML ARM runtime variants and KleidiAI instead of a single Cortex-A78-only target. Runtime feature dispatch and Android scheduling are preserved; CPU thread-count sweeps remain pending on the Pixel.
+
 ### Validation still required
 - These unreleased changes have not been compiled or run on the Pixel 7 Pro.
 - CPU worker profiles are unbenchmarked starting points, not proven fastest settings. They change the inference worker count only; they do not pin CPU affinity, change clocks, governors, voltage or kernel parameters.

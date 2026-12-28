@@ -23,7 +23,7 @@ The manual GitHub Actions workflow builds Android `arm64-v8a` CPU and Vulkan var
 
 The build uses:
 
-- Android NDK 27.1.12297006 and API 24.
+- Android NDK 27.1.12297006 and Android API 28 (the V2 library's minimum).
 - Release C/C++ shared libraries.
 - GGML runtime CPU variants with dynamic backend loading.
 - KleidiAI ARM kernels enabled as an optimization candidate.
@@ -38,7 +38,36 @@ KleidiAI being enabled also does not prove that every kernel is selected at runt
 
 The **Pixel Edition native engine builds** workflow is triggered automatically only when its build recipe or native patch files change (and it also supports manual dispatch). It uploads one artifact containing separate `cpu/` and `vulkan/` folders.
 
-These are diagnostic native libraries, **not APKs and not drop-in replacements**. The latest Android API 28 build has linked the CPU variant once, but the packaging validation initially failed on a missing `$ORIGIN` runpath. A corrected run is in progress; no native artifact has passed all checks yet. Each folder includes the shared libraries, matching public C header, license notices, exported-symbol list, ELF/dependency information, build metadata and SHA-256 checksums.
+The December 28, 2026 native build (GitHub Actions run #13) completed successfully: both the CPU/KleidiAI and Vulkan ARM64 variants compiled, passed the workflow's ABI/export/SONAME/`$ORIGIN` runpath checks, and were uploaded as artifact [Pixel-Native-Engines-arm64](https://github.com/Saife48/Local-Diffusion/actions/runs/52298798273/artifacts/18053486490) (about 1.4 GB; 14-day retention). These are diagnostic native libraries, **not an APK and not a drop-in replacement**. They have not yet been loaded or benchmarked on the Pixel 7 Pro. Each backend folder includes shared libraries, the matching public C header, license notices, exported-symbol list, ELF/dependency information, build metadata and SHA-256 checksums.
+
+
+
+## Tensor G2 and Mali-G710 tuning notes
+
+### CPU build
+
+The Pixel 7 Pro's Tensor G2 is heterogeneous (2 Cortex-X1 + 2 Cortex-A78 + 4 Cortex-A55). This build deliberately uses GGML's multi-variant ARM backend with runtime feature dispatch plus KleidiAI, rather than a global `-mcpu=cortex-a78` or SME-specific target. That keeps instruction selection gated by the features the runtime reports and avoids assuming every schedulable core supports the same optional instructions. KleidiAI being compiled in is not proof that a particular kernel is selected; the model, tensor shape and runtime feature set decide that. CPU thread counts and scheduling still need same-device benchmarks.
+
+### Vulkan build
+
+The Vulkan backend queries device properties and supported features at runtime. Optional paths such as FP16, integer dot product and subgroup operations are gated by the reported extension/feature support; the Pixel's exact driver capabilities must be collected on-device. No Mali subgroup size, workgroup size, shader extension or clock is hardcoded in this project.
+
+The V2 Vulkan memory profile now requests:
+
+- `attn_type=auto,diffusion=flash`: let the engine use its flash-attention path where supported, with its supported fallback behavior.
+- `max_vram=0`: use the backend's current free-memory estimate instead of assuming the whole reported heap is available. This can also cause more CPU-side residency when headroom is low.
+- `segmented_compute=auto`: preserve the engine's memory-aware default rather than forcing per-segment GPU submissions. Forced segmentation can be slower when a monolithic graph already fits.
+- VAE tiling remains enabled for the current memory-saver profile. It reduces VAE peak memory but may add time; direct VAE convolution remains opt-in.
+
+The isolated FFI now exposes `sd_device_memory` and `sd_get_system_info` for diagnostics. Backend memory values may be estimates when Vulkan does not expose `VK_EXT_memory_budget`; they are not GPU utilization counters.
+
+### What “95% utilization” means
+
+We do not force a 95% utilization target. A Mali GPU can report active cycles while stalled on external memory, and DVFS can keep a highly utilized GPU at a lower clock. Meaningful optimization must pair Mali queue/compute activity with GPU frequency, memory pressure, thermal state and end-to-end step time. The current app can read GPU frequency where Android exposes it, but it does not yet have Arm Streamline hardware-counter integration.
+
+### Pixel acceptance test
+
+Before claiming a performance gain, test on the actual Pixel with the same model file/quantization, prompt, seed, sampler, CFG, step count and output size. Start from a cooled device, repeat each case, and record model-load time separately from steady-state step time. Compare CPU thread counts (for example 2/4/6/8) and the V2 Vulkan memory/attention settings without changing clocks, affinity or kernel policy. Record step time, total time, CPU per-core use/frequency, GPU frequency/counters where available, RAM, Vulkan free/total memory and thermal-zone readings. A lower step time with stable output and no crash is the acceptance criterion—not an arbitrary utilization percentage.
 
 ## Integration sequence
 

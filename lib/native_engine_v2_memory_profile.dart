@@ -1,19 +1,26 @@
 /// Conservative, Vulkan-only memory controls for the experimental V2 engine.
 ///
-/// Flash attention and segmented compute are supported by the pinned upstream
-/// C API. VAE direct convolution stays opt-in because driver/model combinations
-/// can differ; it must be benchmarked and visually checked on the target Mali GPU.
+/// Flash attention is requested through upstream's automatic selector. VAE
+/// tiling reduces decoder/encoder peak memory but may add work. Direct VAE
+/// convolution stays opt-in because it must be checked against the target driver.
 class NativeEngineV2MemoryProfile {
   const NativeEngineV2MemoryProfile({
     required this.forceVaeTiling,
     required this.useFlashAttention,
-    required this.useSegmentedCompute,
+    required this.segmentedComputeMode,
+    required this.useLiveVramBudget,
     required this.useDirectVaeConvolution,
   });
 
   final bool forceVaeTiling;
   final bool useFlashAttention;
-  final bool useSegmentedCompute;
+
+  /// null means do not override the native default. Vulkan uses "auto", not
+  /// forced segmentation, so the planner can choose based on memory/workload.
+  final String? segmentedComputeMode;
+
+  /// Requests the engine's live free-memory budget (max_vram = 0) on Vulkan.
+  final bool useLiveVramBudget;
   final bool useDirectVaeConvolution;
 
   factory NativeEngineV2MemoryProfile.resolve({
@@ -25,7 +32,8 @@ class NativeEngineV2MemoryProfile {
     return NativeEngineV2MemoryProfile(
       forceVaeTiling: active,
       useFlashAttention: active,
-      useSegmentedCompute: active,
+      segmentedComputeMode: active ? 'auto' : null,
+      useLiveVramBudget: active,
       useDirectVaeConvolution: active && directVaeConvolution,
     );
   }

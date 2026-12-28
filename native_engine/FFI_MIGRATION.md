@@ -1,6 +1,6 @@
 # Native engine V2 FFI migration plan
 
-Status: isolated V2 Dart FFI adapter passes Flutter static analysis, but is not connected to the production app. The V2 native library build is still under validation; no native artifact has passed packaging checks yet. Runtime library loading, inference, output orientation and device performance remain untested.
+Status (December 28, 2026): the isolated V2 Dart FFI adapter passes Flutter static analysis, and GitHub Actions native build #13 successfully produced CPU/KleidiAI and Vulkan ARM64 artifacts with ABI/export/SONAME/`$ORIGIN` runpath validation. The adapter is still not connected to the production app. Runtime library loading, inference, output orientation, complete mode parity and device performance remain untested.
 
 ## Implemented in the isolated Dart adapter
 
@@ -26,6 +26,15 @@ The adapter remains isolated from production. Preview tensor lifetime, automatic
 On 2026-12-28 the device owner informally reported roughly 120 seconds per step on the existing CPU backend versus roughly 50 seconds per step on the existing Vulkan backend with the same model/settings. The reported ratio is approximately 2.4×, but it is not a controlled benchmark. The third backend option is OpenCL in the current app UI and reportedly crashes while loading the model. Prioritise validating Vulkan on Mali-G710, keep CPU as fallback, and exclude OpenCL from the V2 runtime path until compatibility is demonstrated.
 
 Pinned engine source: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/tree/400a53052b71177602590abfb33f8a39829d7d0a)
+
+
+
+## Pixel performance preparation (source-level only)
+
+- CPU build uses GGML's ARM runtime variants and KleidiAI, with no global Cortex-A78-only compiler target. The Tensor G2 combines X1, A78 and A55 cores; leave thread placement to Android until per-thread-count benchmarks demonstrate a better safe policy.
+- Vulkan V2 uses the native capability checks, not forced Mali subgroup/workgroup values. The V2 profile requests automatic flash-attention selection, `max_vram=0` live free-memory budgeting, and `segmented_compute=auto`; VAE tiling stays enabled in the initial memory-saver profile and direct VAE convolution is opt-in.
+- The isolated Dart adapter now exposes `sd_get_system_info` and `sd_device_memory` as diagnostic queries. These APIs have static analysis coverage but not on-device runtime validation yet.
+- Do not treat a 95% GPU-active reading as the performance goal. Mali active cycles can include external-memory stalls; validate queue/compute counters alongside frequency, temperatures and step time. No utilization or speed claim is made before Pixel testing.
 
 ## Why a second FFI implementation is required
 
