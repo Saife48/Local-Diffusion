@@ -1,9 +1,20 @@
 name: Pixel Edition Android APK
 
 on:
-  # Release APKs are built only when manually dispatched. This lets the
-  # Pixel Edition feature branch collect multiple changes without producing
-  # an APK for every development commit.
+  # Build only when the Pixel Edition development branch is updated.
+  # Keep manual dispatch available when GitHub exposes it on the default branch.
+  push:
+    branches:
+      - pixel-edition
+    paths:
+      - '.github/workflows/pixel-edition-build.yml'
+      - 'pubspec.yaml'
+      - 'lib/**'
+      - 'android/**'
+      - 'assets/**'
+      - 'scripts/**'
+      - 'PIXEL_EDITION_CHANGELOG.md'
+      - 'PIXEL_EDITION_PERFORMANCE_NOTES.md'
   workflow_dispatch:
 
 permissions:
@@ -42,8 +53,6 @@ jobs:
           fi
           echo 'Persistent Pixel Edition signing credentials are present.'
 
-      # The native MEGA SDK is compiled separately from the Flutter app and
-      # cached as ARM64-only source bindings plus libmega.so.
       - name: Restore pinned MEGA Android SDK
         id: mega-cache
         uses: actions/cache@v4
@@ -133,7 +142,6 @@ jobs:
           APK_PATH="dist/${ARTIFACT_STEM}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
 
-          # An APK is itself a ZIP archive. Validate it before uploading.
           unzip -t "$APK_PATH" >/dev/null
           (cd dist && sha256sum "${ARTIFACT_STEM}.apk" > "${ARTIFACT_STEM}.apk.sha256")
 
