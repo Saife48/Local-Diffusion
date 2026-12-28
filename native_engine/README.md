@@ -36,9 +36,9 @@ KleidiAI being enabled also does not prove that every kernel is selected at runt
 
 ## Run the experiment
 
-The **Pixel Edition native engine builds** workflow serves the stable development branch; V2 experimental native builds run separately from `.github/workflows/pixel-v2-native-engine.yml`. Both compile the pinned Android ARM64 CPU and Vulkan variants, but only the experimental app release workflow stages V2 libraries into a side-by-side APK.
+The stable `pixel-edition` branch uses `.github/workflows/pixel-native-engine.yml`. The experimental `pixel-v2-experimental` branch has a dedicated `.github/workflows/pixel-v2-native-engine.yml` workflow; it builds the pinned ARM64 CPU and Vulkan variants and can also be called by the experimental APK workflow. Only the V2 Vulkan bundle is staged into the side-by-side experimental APK.
 
-The December 28, 2026 native builds #13 and #14 completed successfully on `pixel-edition`; both CPU/KleidiAI and Vulkan ARM64 variants compiled and passed ABI/export/SONAME/`$ORIGIN` runpath checks. Build #15 is validating the experimental branch after its separate CI wiring. Native workflow artifacts are diagnostic shared-library bundles, **not installable APKs**. They have not yet been loaded or benchmarked on the Pixel 7 Pro. Each backend folder includes shared libraries, the public C header, license notices, exported-symbol information, ELF/dependency data, build metadata and SHA-256 checksums.
+The December 28, 2026 native builds #13 and #14 completed successfully on `pixel-edition`; both CPU/KleidiAI and Vulkan ARM64 variants compiled and passed ABI/export/SONAME/`$ORIGIN` runpath checks. The experimental branch uses its own native build workflow so the stable and experimental build jobs are independent. Native workflow artifacts are diagnostic shared-library bundles, **not installable APKs**. Neither branch's libraries have been loaded or benchmarked on the Pixel 7 Pro. Each backend folder includes shared libraries, the public C header, license notices, exported-symbol information, ELF/dependency data, build metadata and SHA-256 checksums.
 
 
 
@@ -59,7 +59,7 @@ The V2 Vulkan memory profile now requests:
 - `segmented_compute=auto`: preserve the engine's memory-aware default rather than forcing per-segment GPU submissions. Forced segmentation can be slower when a monolithic graph already fits.
 - VAE tiling remains enabled for the current memory-saver profile. It reduces VAE peak memory but may add time; direct VAE convolution remains opt-in.
 
-The isolated FFI exposes `sd_device_memory` and `sd_get_system_info` for diagnostics. Backend memory values may be estimates when Vulkan does not expose `VK_EXT_memory_budget`; they are not GPU utilization counters. The V2 adapter currently registers only the synchronous per-context progress callback. It deliberately does **not** register `sd_set_log_callback`: the current Dart `Pointer.fromFunction` bridge must not be invoked on the native output thread. Model-load and generation failures use the V2 status and `sd_get_last_error` APIs. A safe copied log-callback bridge can be added later without risking borrowed C-string lifetime or cross-thread callback failures.
+The isolated FFI now exposes `sd_device_memory` and `sd_get_system_info` for diagnostics. Backend memory values may be estimates when Vulkan does not expose `VK_EXT_memory_budget`; they are not GPU utilization counters.
 
 ### What “95% utilization” means
 
@@ -83,7 +83,7 @@ The performance acceptance targets are under 10 minutes at 896×960 and 3–4 mi
 ## Development workflow separation
 
 - **Pixel Edition V2 Dart FFI validation** runs on both `pixel-edition` and `pixel-v2-experimental` when `lib/native_engine_v2_bindings.dart` changes. It formats and analyzes only the isolated V2 adapter.
-- **Pixel Edition native engine builds** runs on both development branches when its build recipe or a native patch changes (and also supports manual dispatch). Concurrency is isolated by branch so one branch's build cannot cancel the other. It builds the pinned Android ARM64 CPU and Vulkan variants for Android API 28+.
+- **Stable native engine builds** run from `pixel-edition` via `pixel-native-engine.yml`. **Experimental V2 native engine builds** run from `pixel-v2-experimental` via `pixel-v2-native-engine.yml`; that workflow also supports `workflow_call` from the manual APK release workflow. Both build pinned Android ARM64 CPU and Vulkan variants for Android API 28+.
 - The experimental APK workflow reuses the native build, stages only the V2 Vulkan build's libraries and verifies that the legacy CPU/Vulkan/OpenCL libraries remain present. This workflow is manual and has not produced an experimental APK yet.
 
 
