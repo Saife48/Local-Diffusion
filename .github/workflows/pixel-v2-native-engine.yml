@@ -5,7 +5,7 @@ on:
     branches:
       - pixel-v2-experimental
     paths:
-      - '.github/workflows/pixel-native-engine.yml'
+      - '.github/workflows/pixel-v2-native-engine.yml'
       - 'native_engine/patches/**'
   workflow_dispatch:
 
