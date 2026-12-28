@@ -197,6 +197,7 @@ class GenerationHistoryStore {
       cfgScale: cfgScale,
       guidance: guidance,
       clipSkip: clipSkip,
+      mode: mode,
       sampler: sampler,
       seed: seed,
       width: width,

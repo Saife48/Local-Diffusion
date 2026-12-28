@@ -81,7 +81,6 @@ class _ScribblePageState extends State<ScribblePage>
   String seed = "-1";
   String prompt = '';
   String negativePrompt = '';
-      _negativePromptController.clear();
   double progress = 0;
   String status = '';
   Map<String, bool> loadedComponents = {};

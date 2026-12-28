@@ -299,7 +299,6 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   Map<String, dynamic>? _batchRequest;
   String prompt = '';
   String negativePrompt = '';
-      _negativePromptController.clear();
   double progress = 0;
   String status = '';
   Map<String, bool> loadedComponents = {};

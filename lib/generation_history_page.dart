@@ -352,7 +352,6 @@ class _HistoryImagePage extends StatelessWidget {
                       ),
                     ],
                   ),
-                    ],
                   ),
                 ),
               ),

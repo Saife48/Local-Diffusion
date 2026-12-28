@@ -83,7 +83,6 @@ class _Img2ImgPageState extends State<Img2ImgPage>
   String seed = "-1";
   String prompt = '';
   String negativePrompt = '';
-      _negativePromptController.clear();
   double progress = 0;
   String status = '';
   Map<String, bool> loadedComponents = {};
