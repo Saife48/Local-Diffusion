@@ -265,7 +265,7 @@ class NativeEngineV2 {
         width < 1 ||
         height < 1 ||
         byteCount != channels * width * height) {
-      throw FormatException('Invalid native image tensor shape or byte count.');
+      throw const FormatException('Invalid native image tensor shape or byte count.');
     }
     final data = _tensorData(tensor);
     if (data.address == 0) throw StateError('Native image data is null.');
