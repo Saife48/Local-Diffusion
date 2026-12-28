@@ -1,6 +1,23 @@
 # Native engine V2 FFI migration plan
 
-Status: isolated Text-to-Image V2 Dart FFI adapter is being expanded; it is not connected to the production app. The original basic adapter passed Flutter analysis, while the new device-discovery, preload and additional generation-option changes are pending their own analyzer run. Native CPU/Vulkan builds, runtime validation and device testing are pending.
+Status: isolated V2 Dart FFI adapter passes Flutter static analysis, but is not connected to the production app. The V2 native library build is still under validation; no native artifact has passed packaging checks yet. Runtime library loading, inference, output orientation and device performance remain untested.
+
+## Implemented in the isolated Dart adapter
+
+- Runtime device enumeration with `sd_list_devices`; prefer Vulkan, then CPU, and allow explicit CPU/Vulkan selection. The adapter rejects OpenCL.
+- Android API 28 guard before opening the experimental library; the app's minimum SDK is unchanged.
+- Model and diffusion-model path selection, separate CLIP-L/CLIP-G/T5XXL/VAE/TAESD/ControlNet paths, quantization/backend parameters, flash-attention options, CPU thread count, and model preloading.
+- Text-to-Image settings: prompt, negative prompt, dimensions, seed, sampler, scheduler, steps, batch count, CFG, distilled guidance, eta, clip skip, VAE tiling and optional inference caching controls. Caching is opt-in.
+- Img2Img with RGB initial-image tensor and strength.
+- Inpainting with RGB initial-image tensor and one-channel grayscale mask. When the caller supplies no mask, the adapter creates a full-white mask, matching the existing worker's default.
+- Outpainting using the app's pre-padded RGB image plus one-channel mask.
+- Optional RGB ControlNet input image, strength and caller-specified control type. Control type is not guessed; use the correct type for the selected model/input.
+- Explicit typed LoRA arrays (path, multiplier, high-noise flag) and typed textual-inversion embedding name/path arrays.
+- Progress callback relay for loading stages and per-step sampling progress; no borrowed preview tensors are retained.
+- Image tensor shape/byte validation, copying native result memory into Dart-owned bytes, and conversion to Flutter RGBA8888.
+
+The adapter remains isolated from production. Log callback forwarding, cancellation, preview tensor lifetime, native upscaler support, automatic LoRA-tag/path resolution, full PhotoMaker/DGL and SLG coverage, output-orientation fixtures, runtime library packaging, and worker-isolate integration remain future work. Unsupported generation settings/modes must continue using the legacy engine until a parity adapter is implemented.
+
 
 ## Current isolated adapter scope
 
@@ -17,10 +34,6 @@ The adapter remains isolated from production. Progress/log callback bridging, ca
 ## Backend priority from initial device observation
 
 On 2026-12-28 the device owner informally reported roughly 120 seconds per step on the existing CPU backend versus roughly 50 seconds per step on the existing Vulkan backend with the same model/settings. The reported ratio is approximately 2.4×, but it is not a controlled benchmark. The third backend option is OpenCL in the current app UI and reportedly crashes while loading the model. Prioritise validating Vulkan on Mali-G710, keep CPU as fallback, and exclude OpenCL from the V2 runtime path until compatibility is demonstrated.
-
-## Implemented first adapter milestone
-
-The file lib/native_engine_v2_bindings.dart contains a separate NativeEngineV2 binding for the pinned opaque-options/tensor-results ABI. It can open a separately packaged V2 library, create a lazy model context, configure basic Text-to-Image settings, copy result tensor bytes into Dart-owned memory before freeing the result, and close the context explicitly. Generation must run on a worker isolate. It is not imported by the production app, does not replace the legacy engine, and must not be used until the native library build and Flutter analyzer pass. Progress callbacks, cancellation, edit modes, ControlNet, PhotoMaker/DGL, output orientation checks and runtime library packaging remain future work.
 
 Pinned engine source: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/tree/400a53052b71177602590abfb33f8a39829d7d0a)
 
@@ -84,13 +97,13 @@ Image tensors are U8 with three dimensions described as [channels, width, height
 | Pixel Edition feature | V2 integration route | Initial policy |
 | --- | --- | --- |
 | Text-to-Image | `sd_generate_image` | Direct V2 candidate |
-| Img2Img | `init_image` + `strength` | Direct V2 candidate |
-| Inpainting | `init_image` + `mask_image` + `strength` | Direct V2 candidate |
-| Outpainting | Compose padded image/mask, then image generation | Verify current padding semantics before port |
-| ControlNet | `control_net_path` + `control_image` + `control_strength` + `control_type` | Direct V2 candidate |
+| Img2Img | `init_image` + `strength` | Isolated adapter method added; parity tests pending |
+| Inpainting | `init_image` + `mask_image` + `strength` | Isolated adapter method added; grayscale mask is one channel; parity tests pending |
+| Outpainting | `init_image` + `mask_image` + `strength` using the app's already padded RGB input and generated mask | Isolated adapter method added; parity and image-orientation tests pending |
+| ControlNet | `control_net_path` + `control_image` + `control_strength` + `control_type` | Isolated tensor input added; caller must supply the correct explicit control type; parity tests pending |
 | Scribble-to-Image | ControlNet with `control_type=scribble` | Direct V2 candidate |
-| LoRA | `sd_opt_set_loras` | Direct V2 candidate |
-| Textual inversion / embeddings | `sd_opt_set_embeddings` and context `embeddings` | Direct V2 candidate |
+| LoRA | `sd_opt_set_loras` | Typed request option added; automatic prompt-tag/path resolution and parity tests pending |
+| Textual inversion / embeddings | `sd_opt_set_embeddings` and context `embeddings` | Typed context options added; file discovery and parity tests pending |
 | Upscaler | `sd_upscaler_create` and `sd_upscale` | Direct V2 candidate |
 | PhotoMaker | Current C API documents this as an explicit DGL workflow, not a direct C generation option | Keep legacy fallback until DGL support is implemented |
 | SLG / advanced legacy sampling extensions | Some former direct options are absent and require DGL or a documented replacement | Keep legacy fallback until verified |

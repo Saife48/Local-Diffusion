@@ -69,3 +69,16 @@ The device owner reports an informal comparison on the Pixel 7 Pro using the sam
 - Third backend option (likely OpenCL): model loading crashes; the exact backend label has not yet been confirmed.
 
 This corresponds to roughly 2.4× lower reported step time for Vulkan (120 / 50), but it is an informal user observation, not a controlled benchmark. The exact model, quantization, temperature, clock state, repeat count and backend identity should be captured before publishing it as a performance result. It is a strong reason to prioritise Vulkan validation on Mali-G710, while keeping CPU as a known-good fallback and excluding OpenCL from the initial V2 build until compatibility is demonstrated.
+
+
+## Native Engine V2 adapter coverage
+
+The isolated V2 Dart adapter now passes Flutter static analysis for:
+- Text-to-Image option mapping, CPU/Vulkan device selection, context preload and step/stage progress.
+- Optional UCache/Spectrum/other upstream inference-cache settings; all remain disabled unless explicitly supplied.
+- RGB Img2Img inputs, one-channel grayscale Inpainting masks, and padded-image Outpainting masks.
+- RGB ControlNet input tensors with explicit control type.
+- Typed LoRA descriptors and textual-inversion embedding descriptors.
+- Copying native output tensor bytes to Dart-owned memory before releasing the result.
+
+This is adapter/static-analysis coverage only. It is not yet wired into the app, not loaded with an actual model, and not exercised on the Pixel. Native Vulkan/CPU artifacts have not yet passed final packaging checks.

@@ -36,9 +36,9 @@ KleidiAI being enabled also does not prove that every kernel is selected at runt
 
 ## Run the experiment
 
-Open GitHub Actions and manually run **Pixel Edition native engine builds** on the `pixel-edition` branch. The workflow uploads one artifact containing separate `cpu/` and `vulkan/` folders.
+The **Pixel Edition native engine builds** workflow is triggered automatically only when its build recipe or native patch files change (and it also supports manual dispatch). It uploads one artifact containing separate `cpu/` and `vulkan/` folders.
 
-These are diagnostic native libraries, **not APKs and not drop-in replacements**. Each folder includes the shared libraries, matching public C header, license notices, exported-symbol list, ELF/dependency information, build metadata and SHA-256 checksums.
+These are diagnostic native libraries, **not APKs and not drop-in replacements**. The latest Android API 28 build has linked the CPU variant once, but the packaging validation initially failed on a missing `$ORIGIN` runpath. A corrected run is in progress; no native artifact has passed all checks yet. Each folder includes the shared libraries, matching public C header, license notices, exported-symbol list, ELF/dependency information, build metadata and SHA-256 checksums.
 
 ## Integration sequence
 
