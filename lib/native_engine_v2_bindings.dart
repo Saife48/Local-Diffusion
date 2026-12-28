@@ -112,6 +112,10 @@ class NativeEngineV2 {
         Pointer<Void> Function()>('sd_ctx_opt_create');
     _imageOptions = _lib.lookupFunction<Pointer<Void> Function(),
         Pointer<Void> Function()>('sd_img_gen_opt_create');
+    _upscalerOptions = _lib.lookupFunction<Pointer<Void> Function(),
+        Pointer<Void> Function()>('sd_upscaler_opt_create');
+    _upscaleOptions = _lib.lookupFunction<Pointer<Void> Function(),
+        Pointer<Void> Function()>('sd_upscale_opt_create');
     _optFree = _lib.lookupFunction<Void Function(Pointer<Void>),
         void Function(Pointer<Void>)>('sd_opt_free');
     _setString = _lib.lookupFunction<
@@ -171,6 +175,20 @@ class NativeEngineV2 {
         Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>(
       'sd_ctx_preload_models',
     );
+    _upscalerCreate = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+        int Function(Pointer<Void>, Pointer<Pointer<Void>>)>(
+      'sd_upscaler_create',
+    );
+    _upscalerFree = _lib.lookupFunction<Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)>('sd_upscaler_free');
+    _upscaleNative = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+        int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)>(
+      'sd_upscale',
+    );
+    _upscalerGetScale = _lib.lookupFunction<Int32 Function(Pointer<Void>),
+        int Function(Pointer<Void>)>('sd_upscaler_get_scale');
     _ctxSetProgressCallback = _lib.lookupFunction<
         Int32 Function(
           Pointer<Void>,
@@ -235,6 +253,8 @@ class NativeEngineV2 {
   final DynamicLibrary _lib;
   late final Pointer<Void> Function() _ctxOptions;
   late final Pointer<Void> Function() _imageOptions;
+  late final Pointer<Void> Function() _upscalerOptions;
+  late final Pointer<Void> Function() _upscaleOptions;
   late final void Function(Pointer<Void>) _optFree;
   late final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>)
       _setString;
@@ -250,6 +270,10 @@ class NativeEngineV2 {
   late final int Function(Pointer<Void>, Pointer<Pointer<Void>>) _ctxCreate;
   late final void Function(Pointer<Void>) _ctxFree;
   late final int Function(Pointer<Void>) _ctxPreloadModels;
+  late final int Function(Pointer<Void>, Pointer<Pointer<Void>>) _upscalerCreate;
+  late final void Function(Pointer<Void>) _upscalerFree;
+  late final int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>) _upscaleNative;
+  late final int Function(Pointer<Void>) _upscalerGetScale;
   late final int Function(
     Pointer<Void>,
     Pointer<NativeFunction<_SdProgressNative>>,
@@ -620,6 +644,137 @@ class NativeEngineV2 {
     }
   }
 
+  /// Create an isolated V2 upscaler context. Use it from a worker isolate.
+  NativeEngineV2Upscaler loadUpscaler({
+    required String modelPath,
+    int threads = 4,
+    String? backend,
+    int tileSize = 128,
+    bool convDirect = false,
+  }) {
+    if (modelPath.trim().isEmpty) {
+      throw ArgumentError.value(modelPath, 'modelPath', 'Cannot be empty.');
+    }
+    if (threads < 1 || threads > 64) {
+      throw RangeError.range(threads, 1, 64, 'threads');
+    }
+    if (tileSize < 0 || tileSize > 4096) {
+      throw RangeError.range(tileSize, 0, 4096, 'tileSize');
+    }
+
+    final devices = listDevices();
+    NativeEngineV2Device? selectedDevice;
+    if (backend != null) {
+      final requested = backend.toLowerCase();
+      if (!requested.startsWith('cpu') && !requested.startsWith('vulkan')) {
+        throw ArgumentError.value(
+          backend,
+          'backend',
+          'Only CPU and Vulkan devices are supported by this Pixel Edition V2 build.',
+        );
+      }
+      for (final device in devices) {
+        final name = device.name.toLowerCase();
+        final matches = requested == 'vulkan'
+            ? name.startsWith('vulkan')
+            : requested == 'cpu'
+                ? name.startsWith('cpu')
+                : name == requested;
+        if (matches) {
+          selectedDevice = device;
+          break;
+        }
+      }
+    } else {
+      for (final device in devices) {
+        if (device.name.toLowerCase().startsWith('vulkan')) {
+          selectedDevice = device;
+          break;
+        }
+      }
+      selectedDevice ??= devices.cast<NativeEngineV2Device?>().firstWhere(
+            (device) => device!.name.toLowerCase().startsWith('cpu'),
+            orElse: () => null,
+          );
+    }
+    if (selectedDevice == null) {
+      throw StateError(
+        'No requested upscaler backend was found. Devices: '
+        '${devices.map((device) => device.name).join(', ')}',
+      );
+    }
+
+    final options = _upscalerOptions();
+    if (options.address == 0) {
+      throw StateError('Could not allocate V2 upscaler options.');
+    }
+    final out = calloc<Pointer<Void>>();
+    out.value = nullptr;
+    Pointer<Void> context = nullptr;
+    try {
+      _putString(options, 'model_path', modelPath);
+      _putString(options, 'backend', selectedDevice.name);
+      _putInt(options, 'n_threads', threads);
+      if (tileSize > 0) _putInt(options, 'tile_size', tileSize);
+      if (convDirect) _putBool(options, 'conv_direct', true);
+      final status = _upscalerCreate(options, out);
+      if (status != 0) _fail('Create V2 upscaler', status);
+      context = out.value;
+      if (context.address == 0) {
+        throw StateError('sd_upscaler_create returned a null context.');
+      }
+      final scale = _upscalerGetScale(context);
+      return NativeEngineV2Upscaler._(this, context, scale, selectedDevice.name);
+    } catch (_) {
+      if (context.address != 0) _upscalerFree(context);
+      rethrow;
+    } finally {
+      calloc.free(out);
+      _optFree(options);
+    }
+  }
+
+  List<NativeEngineV2Image> _runUpscale(
+    Pointer<Void> upscaler, {
+    required Uint8List imageData,
+    required int width,
+    required int height,
+    int channels = 3,
+  }) {
+    final options = _upscaleOptions();
+    if (options.address == 0) {
+      throw StateError('Could not allocate V2 upscale options.');
+    }
+    final out = calloc<Pointer<Void>>();
+    out.value = nullptr;
+    Pointer<Void> result = nullptr;
+    try {
+      _putImageTensor(
+        options,
+        'image',
+        bytes: imageData,
+        width: width,
+        height: height,
+        channels: channels,
+      );
+      final status = _upscaleNative(upscaler, options, out);
+      if (status != 0) _fail('Upscale image', status);
+      result = out.value;
+      if (result.address == 0) {
+        throw StateError('sd_upscale returned a null result.');
+      }
+      final count = _imageCount(result);
+      if (count != 1) {
+        throw StateError('V2 upscaler returned $count images; expected one.');
+      }
+      return <NativeEngineV2Image>[_copyImage(result, 0)];
+    } finally {
+      if (result.address != 0) _resultFree(result);
+      calloc.free(out);
+      _optFree(options);
+    }
+  }
+
   List<NativeEngineV2Image> _generate(
     Pointer<Void> context, {
     required String prompt,
@@ -856,6 +1011,45 @@ class NativeEngineV2 {
       channels: channels,
       bytes: bytes,
     );
+  }
+}
+
+/// Owns one V2 standalone upscaler context.
+class NativeEngineV2Upscaler {
+  NativeEngineV2Upscaler._(
+    this._engine,
+    this._context,
+    this.scale,
+    this.backend,
+  );
+
+  final NativeEngineV2 _engine;
+  final int scale;
+  final String backend;
+  Pointer<Void> _context;
+
+  bool get isClosed => _context.address == 0;
+
+  List<NativeEngineV2Image> upscale({
+    required Uint8List imageData,
+    required int width,
+    required int height,
+    int channels = 3,
+  }) {
+    if (isClosed) throw StateError('Native V2 upscaler is closed.');
+    return _engine._runUpscale(
+      _context,
+      imageData: imageData,
+      width: width,
+      height: height,
+      channels: channels,
+    );
+  }
+
+  void close() {
+    if (isClosed) return;
+    _engine._upscalerFree(_context);
+    _context = nullptr;
   }
 }
 
