@@ -3,6 +3,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'ffi_bindings.dart';
 import 'pixel_edition_preferences.dart';
+import 'pixel_hardware_diagnostics.dart';
 
 class PixelSettingsPage extends StatelessWidget {
   const PixelSettingsPage({super.key});
@@ -217,6 +218,8 @@ class PixelSettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               const _ModelCpuProfiles(),
+              const SizedBox(height: 22),
+              const PixelHardwareDiagnosticsCard(),
               const SizedBox(height: 22),
               _sectionTitle(context, 'Compute backend'),
               Card(
