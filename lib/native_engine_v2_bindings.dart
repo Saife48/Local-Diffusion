@@ -22,11 +22,19 @@ final class _SdGenerationProgress extends Struct {
   external Pointer<Void> stageData;
 }
 
+final class _SdProgressFrames extends Struct {
+  @Int32()
+  external int frameCount;
+  external Pointer<Pointer<Void>> frames;
+}
+
 final class _SdSamplingProgress extends Struct {
   @Int32()
   external int samplePass;
   @Float()
   external double stepSeconds;
+  external _SdProgressFrames denoised;
+  external _SdProgressFrames noisy;
 }
 
 final class _SdPreviewOptions extends Struct {
@@ -63,6 +71,7 @@ final class _SdLora extends Struct {
 /// Never pass this library to the legacy FFIBindings class.
 class NativeEngineV2 {
   static SendPort? _progressPort;
+  static NativeEngineV2? _progressEngine;
 
   @pragma('vm:entry-point')
   static void _dispatchProgress(
@@ -81,10 +90,29 @@ class NativeEngineV2 {
       if (stage == 'sampling' && value.total > 0) {
         var stepSeconds = 0.0;
         var samplePass = 1;
+        Uint8List? previewRgba;
+        int? previewWidth;
+        int? previewHeight;
         if (value.stageData.address != 0) {
           final sample = value.stageData.cast<_SdSamplingProgress>().ref;
           stepSeconds = sample.stepSeconds;
           samplePass = sample.samplePass;
+
+          // The pinned C API lends preview tensors only until this callback
+          // returns. Copy the first denoised frame now before crossing isolates.
+          final frames = sample.denoised;
+          final engine = _progressEngine;
+          if (engine != null &&
+              frames.frameCount > 0 &&
+              frames.frames.address != 0) {
+            final tensor = frames.frames.value;
+            if (tensor.address != 0) {
+              final preview = engine._copyImageTensor(tensor);
+              previewRgba = preview.toRgba8888();
+              previewWidth = preview.width;
+              previewHeight = preview.height;
+            }
+          }
         }
         port.send({
           'type': 'progress',
@@ -93,6 +121,9 @@ class NativeEngineV2 {
           'time': stepSeconds,
           'samplePass': samplePass,
           'stage': stage,
+          'previewRgba': previewRgba,
+          'previewWidth': previewWidth,
+          'previewHeight': previewHeight,
         });
       } else {
         port.send({
@@ -572,6 +603,8 @@ class NativeEngineV2 {
     SendPort? progressPort,
     List<NativeEngineV2Embedding> embeddings = const [],
     bool preloadModels = true,
+    bool livePreviewEnabled = true,
+    int livePreviewInterval = 4,
   }) {
     if (modelPath.trim().isEmpty) {
       throw ArgumentError.value(modelPath, 'modelPath', 'Cannot be empty.');
@@ -709,7 +742,11 @@ class NativeEngineV2 {
       );
       if (progressPort != null) {
         _progressPort = progressPort;
-        loadedContext._registerProgressCallback();
+        _progressEngine = this;
+        loadedContext._registerProgressCallback(
+          livePreviewEnabled: livePreviewEnabled,
+          previewInterval: livePreviewInterval,
+        );
       }
       if (preloadModels) loadedContext.preloadModels();
       return loadedContext;
@@ -728,6 +765,7 @@ class NativeEngineV2 {
         _ctxFree(context);
       }
       NativeEngineV2._progressPort = null;
+      NativeEngineV2._progressEngine = null;
       rethrow;
     } finally {
       calloc.free(out);
@@ -1073,6 +1111,14 @@ class NativeEngineV2 {
     if (tensor.address == 0) {
       throw StateError('Native result image $index is null.');
     }
+    return _copyImageTensor(tensor);
+  }
+
+  /// Copies a borrowed U8 RGB(A) tensor while the native owner is still alive.
+  NativeEngineV2Image _copyImageTensor(Pointer<Void> tensor) {
+    if (tensor.address == 0) {
+      throw StateError('Native image tensor is null.');
+    }
     final type = _tensorType(tensor);
     final rank = _tensorRank(tensor);
     if (type != 1 || rank != 3) {
@@ -1199,15 +1245,20 @@ class NativeEngineV2Context {
     _engine._cancelGeneration(_context, finishCurrentImage ? 1 : 0);
   }
 
-  void _registerProgressCallback() {
+  void _registerProgressCallback({
+    required bool livePreviewEnabled,
+    required int previewInterval,
+  }) {
     _ensureOpen();
     final options = calloc<_SdProgressOptions>();
-    final previewMode = 'none'.toNativeUtf8(allocator: calloc);
+    final previewMode =
+        (livePreviewEnabled ? 'proj' : 'none').toNativeUtf8(allocator: calloc);
     try {
       options.ref.consoleProgress = false;
       options.ref.preview.mode = previewMode;
-      options.ref.preview.interval = 0;
-      options.ref.preview.denoised = false;
+      options.ref.preview.interval =
+          livePreviewEnabled ? previewInterval.clamp(1, 20).toInt() : 0;
+      options.ref.preview.denoised = livePreviewEnabled;
       options.ref.preview.noisy = false;
       final callback =
           Pointer.fromFunction<_SdProgressNative>(NativeEngineV2._dispatchProgress);
@@ -1238,6 +1289,7 @@ class NativeEngineV2Context {
       _engine._check('Clear generation progress callback', status);
     } finally {
       NativeEngineV2._progressPort = null;
+      NativeEngineV2._progressEngine = null;
     }
   }
 

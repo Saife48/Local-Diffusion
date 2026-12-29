@@ -105,9 +105,18 @@ class ProgressUpdate {
   final int totalSteps;
   final double time;
   final double progress;
+  final Uint8List? previewRgba;
+  final int? previewWidth;
+  final int? previewHeight;
 
-  ProgressUpdate(this.step, this.totalSteps, this.time)
-      : progress = step / totalSteps;
+  ProgressUpdate(
+    this.step,
+    this.totalSteps,
+    this.time, {
+    this.previewRgba,
+    this.previewWidth,
+    this.previewHeight,
+  }) : progress = totalSteps > 0 ? step / totalSteps : 0;
 }
 
 class LogMessage {

@@ -35,6 +35,7 @@ class PixelEditionPreferences extends ChangeNotifier {
   bool _amoledBlack = false;
   String _performanceProfile = 'balanced';
   bool _vulkanMemorySaver = true;
+  bool _liveSamplingPreview = true;
   final Map<String, int> _modelThreadOverrides = {};
   bool _loaded = false;
 
@@ -43,6 +44,7 @@ class PixelEditionPreferences extends ChangeNotifier {
   bool get amoledBlack => _amoledBlack;
   String get performanceProfile => _performanceProfile;
   bool get vulkanMemorySaver => _vulkanMemorySaver;
+  bool get liveSamplingPreview => _liveSamplingPreview;
   bool get isLoaded => _loaded;
   Map<String, int> get modelThreadOverrides =>
       Map<String, int>.unmodifiable(_modelThreadOverrides);
@@ -209,6 +211,10 @@ class PixelEditionPreferences extends ChangeNotifier {
           if (rawVulkanMemorySaver is bool) {
             _vulkanMemorySaver = rawVulkanMemorySaver;
           }
+          final rawLiveSamplingPreview = decoded['liveSamplingPreview'];
+          if (rawLiveSamplingPreview is bool) {
+            _liveSamplingPreview = rawLiveSamplingPreview;
+          }
           final rawModelOverrides = decoded['modelThreadOverrides'];
           if (rawModelOverrides is Map) {
             for (final entry in rawModelOverrides.entries) {
@@ -248,6 +254,7 @@ class PixelEditionPreferences extends ChangeNotifier {
           'amoledBlack': _amoledBlack,
           'performanceProfile': _performanceProfile,
           'vulkanMemorySaver': _vulkanMemorySaver,
+          'liveSamplingPreview': _liveSamplingPreview,
           'modelThreadOverrides': _modelThreadOverrides,
         }),
         flush: true,
@@ -288,6 +295,13 @@ class PixelEditionPreferences extends ChangeNotifier {
       return;
     }
     _performanceProfile = value;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setLiveSamplingPreview(bool value) async {
+    if (value == _liveSamplingPreview) return;
+    _liveSamplingPreview = value;
     notifyListeners();
     await _save();
   }

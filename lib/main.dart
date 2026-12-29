@@ -255,6 +255,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   Timer? _errorMessageTimer;
   StableDiffusionProcessor? _processor;
   Image? _generatedImage;
+  ui.Image? _livePreviewImage;
+  int? _livePreviewStep;
+  bool _isLivePreviewVisible = true;
   bool _isGeneratedImageVisible = true;
   final Stopwatch _generationStopwatch = Stopwatch();
   double? _stepsPerSecond;
@@ -621,6 +624,8 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
     _negativePromptController.dispose();
     _skipLayersController.dispose(); // Dispose the new controller
     _scrollController.dispose(); // Dispose ScrollController
+    _livePreviewImage?.dispose();
+    _livePreviewImage = null;
     super.dispose();
   }
 
@@ -721,6 +726,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
           _selectedBackend.contains('CPU') ? 'cpu' : 'vulkan',
       androidApiLevel: _nativeEngineV2AndroidApiLevel,
       nativeEngineV2Library: 'libpixel-stable-diffusion-v2-vulkan.so',
+      livePreviewEnabled: PixelEditionPreferences.instance.liveSamplingPreview,
       loraPath: _loraPath,
       taesdPath: _taesdPath,
       useTinyAutoencoder: useTAESD,
@@ -777,6 +783,38 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
         }
       },
       onProgress: (progress) {
+        final previewBytes = progress.previewRgba;
+        final previewWidth = progress.previewWidth;
+        final previewHeight = progress.previewHeight;
+        if (previewBytes != null &&
+            previewWidth != null &&
+            previewHeight != null &&
+            previewWidth > 0 &&
+            previewHeight > 0 &&
+            previewBytes.length == previewWidth * previewHeight * 4) {
+          ui.decodeImageFromPixels(
+            previewBytes,
+            previewWidth,
+            previewHeight,
+            ui.PixelFormat.rgba8888,
+            (previewImage) {
+              if (!mounted || !isGenerating) {
+                previewImage.dispose();
+                return;
+              }
+              final previous = _livePreviewImage;
+              setState(() {
+                _livePreviewImage = previewImage;
+                _livePreviewStep = progress.step;
+              });
+              if (previous != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  previous.dispose();
+                });
+              }
+            },
+          );
+        }
         setState(() {
           final elapsedMicros = _generationStopwatch.elapsedMicroseconds;
           _stepsPerSecond = elapsedMicros > 0
@@ -817,8 +855,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
         orElse: () => SampleMethod.EULER_A,
       );
 
+      final previousLivePreview = _livePreviewImage;
       setState(() {
         isGenerating = hasNext;
+        _livePreviewImage = null;
+        _livePreviewStep = null;
         _generatedImage = Image.memory(bytes!.buffer.asUint8List());
         _isGeneratedImageVisible = true;
         status = hasNext
@@ -828,6 +869,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                 : 'Generation complete');
         _showLogsButton = !hasNext;
       });
+      if (previousLivePreview != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          previousLivePreview.dispose();
+        });
+      }
 
       await _processor!.saveGeneratedImage(
         image,
@@ -1026,6 +1072,15 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
       status = ''; // Clear generation status
       progress = 0; // Reset progress
       _generatedImage = null; // Clear generated image
+      final previousLivePreview = _livePreviewImage;
+      _livePreviewImage = null;
+      _livePreviewStep = null;
+      _isLivePreviewVisible = true;
+      if (previousLivePreview != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          previousLivePreview.dispose();
+        });
+      }
       _isGeneratedImageVisible = true; // Reset preview visibility
       _generationStopwatch
         ..stop()
@@ -3880,8 +3935,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                         _loadingErrorTimer?.cancel();
                       });
                     }
+                    final previousLivePreview = _livePreviewImage;
                     setState(() {
                       isGenerating = true;
+                      _livePreviewImage = null;
+                      _livePreviewStep = null;
                       // _modelError = ''; // Replaced by _loadingError logic
                       status = 'Generating image...';
                       progress = 0;
@@ -3889,6 +3947,11 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                       _showLogsButton =
                           false; // Hide log button until generation finishes
                     });
+                    if (previousLivePreview != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        previousLivePreview.dispose();
+                      });
+                    }
 
                     // --- Control Image Processing Logic (Existing) ---
                     Uint8List? finalControlBytes = _controlRgbBytes;
@@ -4028,6 +4091,63 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
             ),
             const SizedBox(height: 8),
             Text(status, style: theme.textTheme.p),
+            if (isGenerating && _livePreviewImage != null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Live sampling preview',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Text(
+                            'Step ${_livePreviewStep ?? 0}/$steps',
+                            style: theme.textTheme.muted,
+                          ),
+                          IconButton(
+                            tooltip: _isLivePreviewVisible
+                                ? 'Hide live preview'
+                                : 'Show live preview',
+                            onPressed: () => setState(() {
+                              _isLivePreviewVisible = !_isLivePreviewVisible;
+                            }),
+                            icon: Icon(
+                              _isLivePreviewVisible
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_isLivePreviewVisible)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 360),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: RawImage(
+                                image: _livePreviewImage,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.low,
+                              ),
+                            ),
+                          ),
+                        ),
+                      const Text(
+                        'Fast latent projection. The finished image may look different.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (_generatedImage != null)
               GeneratedPreviewPanel(
                 image: _generatedImage!,

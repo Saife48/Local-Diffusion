@@ -247,6 +247,16 @@ class PixelSettingsPage extends StatelessWidget {
                       const SizedBox(height: 14),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
+                        value: preferences.liveSamplingPreview,
+                        onChanged: preferences.setLiveSamplingPreview,
+                        title: const Text('Live V2 sampling preview'),
+                        subtitle: const Text(
+                          'Show a lightweight intermediate image projection every 4 sampling steps when Native V2 is active. It adds some callback and memory overhead. Legacy backends continue to show progress only. Reload the model after changing.',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
                         value: preferences.vulkanMemorySaver,
                         onChanged: (value) {
                           preferences.setVulkanMemorySaver(value);

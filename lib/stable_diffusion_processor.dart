@@ -140,6 +140,7 @@ class StableDiffusionProcessor {
   final String nativeEngineV2Backend;
   final int androidApiLevel;
   final String nativeEngineV2Library;
+  final bool livePreviewEnabled;
 
   late Isolate _sdIsolate;
   late SendPort _sdSendPort;
@@ -193,6 +194,7 @@ class StableDiffusionProcessor {
     this.nativeEngineV2Backend = 'vulkan',
     this.androidApiLevel = 0,
     this.nativeEngineV2Library = 'libpixel-stable-diffusion-v2-vulkan.so',
+    this.livePreviewEnabled = true,
   }) : cpuThreads = cpuThreads ??
             PixelEditionPreferences.instance.effectiveCpuThreadsForModel(modelPath) {
     _initializeIsolate();
@@ -271,6 +273,7 @@ class StableDiffusionProcessor {
             'controlNetPath': controlNetPath,
             'isDiffusionModelType': isDiffusionModelType, // Pass the flag
             'cpuThreads': cpuThreads,
+            'livePreviewEnabled': livePreviewEnabled,
           });
         } else if (message is Map) {
           switch (message['type']) {
@@ -298,10 +301,14 @@ class StableDiffusionProcessor {
               break;
             case 'progress':
               if (onProgress != null) {
+                final previewBytes = message['previewRgba'];
                 onProgress!(ProgressUpdate(
-                  message['step'],
-                  message['steps'],
-                  message['time'],
+                  message['step'] as int,
+                  message['steps'] as int,
+                  (message['time'] as num).toDouble(),
+                  previewRgba: previewBytes is Uint8List ? previewBytes : null,
+                  previewWidth: message['previewWidth'] as int?,
+                  previewHeight: message['previewHeight'] as int?,
                 ));
               }
               break;
@@ -470,6 +477,8 @@ class StableDiffusionProcessor {
                         message['vulkanMemorySaver'] == true,
                     progressPort: mainSendPort,
                     preloadModels: true,
+                    livePreviewEnabled: message['livePreviewEnabled'] != false,
+                    livePreviewInterval: 4,
                   );
                 }
 
