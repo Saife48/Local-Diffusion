@@ -5,6 +5,7 @@ on:
     branches:
       - pixel-edition
       - pixel-v2-experimental
+      - pixel-mali-g710-experimental
     paths:
       - 'lib/**'
       - 'test/**'
@@ -39,6 +40,8 @@ jobs:
           lib/pixel_edition_preferences.dart
           lib/pixel_cpu_topology.dart
           lib/pixel_settings_page.dart
+          lib/pixel_hardware_diagnostics.dart
+          lib/pixel_hardware_diagnostics.dart
           lib/pixel_native_memory_policy.dart
           lib/native_engine_v2_memory_profile.dart
           lib/native_engine_v2_bindings.dart
