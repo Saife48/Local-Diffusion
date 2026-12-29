@@ -1,5 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+const MethodChannel _platformInfoChannel =
+    MethodChannel('local_diffusion/platform_info');
 
 /// Read-only Android/Linux resource telemetry. It never writes sysfs values
 /// or changes CPU/GPU clocks, governors, affinity, or kernel parameters.
@@ -71,8 +76,53 @@ class PixelHardwareSnapshot {
       if (value.isNotEmpty) zram[file] = value;
     }
     result['zRAM'] = zram;
+
+    // Query Android NNAPI directly through the NDK. This distinguishes
+    // dedicated accelerators from CPU and GPU devices.
+    try {
+      final raw = await _platformInfoChannel.invokeMethod<String>('nnapiDevices');
+      if (raw == null || raw.isEmpty) {
+        result['Android NNAPI devices'] = {'Probe': 'No response from native probe'};
+      } else {
+        final probe = jsonDecode(raw) as Map<String, dynamic>;
+        final devices = (probe['devices'] as List<dynamic>? ?? const []);
+        final nnapi = <String, String>{
+          'API': probe['api']?.toString() ?? 'Android NNAPI',
+          'Enumeration status': probe['enumerationStatus']?.toString() ?? 'unknown',
+          'Runtime available': probe['available']?.toString() ?? 'unknown',
+          'Device count': probe['deviceCount']?.toString() ?? 'unknown',
+        };
+        for (var i = 0; i < devices.length; i++) {
+          final device = devices[i] as Map<String, dynamic>;
+          final prefix = 'Device $i ';
+          nnapi['$prefix name'] = device['name']?.toString() ?? 'unavailable';
+          nnapi['$prefix type'] = device['type']?.toString() ?? 'unavailable';
+          nnapi['$prefix driver'] =
+              device['driverVersion']?.toString() ?? 'unavailable';
+          nnapi['$prefix feature level code'] =
+              device['featureLevelCode']?.toString() ?? 'unavailable';
+          nnapi['$prefix query status'] =
+              'device=\${device['deviceStatus']}, type=\${device['typeStatus']}, '
+              'name=\${device['nameStatus']}, version=\${device['versionStatus']}, '
+              'feature=\${device['featureLevelStatus']}';
+        }
+        if (devices.isEmpty) {
+          nnapi['Result'] =
+              'NNAPI returned zero devices. This does not by itself identify why.';
+        }
+        result['Android NNAPI devices'] = nnapi;
+      }
+    } catch (error) {
+      result['Android NNAPI devices'] = {'Probe error': error.toString()};
+    }
+
     return PixelHardwareSnapshot(result);
   }
+
+  String toPrettyJson() => const JsonEncoder.withIndent('  ').convert({
+        'generatedAt': DateTime.now().toIso8601String(),
+        'sections': sections,
+      });
 
   static Future<String> _read(String path) async {
     try { return await File(path).readAsString(); } catch (_) { return ''; }
@@ -90,6 +140,22 @@ class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsC
   @override
   void initState() { super.initState(); _future = PixelHardwareSnapshot.collect(); }
   void _refresh() => setState(() => _future = PixelHardwareSnapshot.collect());
+
+  Future<void> _copyReport() async {
+    try {
+      final snapshot = await _future;
+      await Clipboard.setData(ClipboardData(text: snapshot.toPrettyJson()));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Diagnostic report copied. Paste it into this chat.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not copy diagnostic report: $error')),
+      );
+    }
+  }
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +169,21 @@ class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsC
           if (state.hasError || state.data == null) return const Text('Diagnostics unavailable on this Android build.');
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Read-only telemetry. Refresh after a generation or crash. Android may restrict some values.'),
-            Align(alignment: Alignment.centerRight, child: IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Refresh diagnostics')),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: _copyReport,
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy report'),
+                ),
+                IconButton(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Refresh diagnostics',
+                ),
+              ],
+            ),
             for (final section in state.data!.sections.entries) ...[
               Padding(padding: const EdgeInsets.only(top: 10), child: Text(section.key, style: const TextStyle(fontWeight: FontWeight.w600))),
               if (section.value.isEmpty) const Text('Unavailable without additional permission.', style: TextStyle(fontSize: 12)),
