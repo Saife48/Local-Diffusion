@@ -10,6 +10,9 @@ on:
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'scripts/build_mega_android_sdk.sh'
+      - 'scripts/apply_nnapi_silu_extension.sh'
+      - 'native_engine/patches/**'
+      - '.github/workflows/pixel-v2-native-engine.yml'
       - '.github/workflows/pixel-mali-tpu-probe.yml'
   workflow_dispatch:
 
@@ -21,8 +24,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build-v2-native:
+    name: Build V2 native engine with Tensor G2 NNAPI SiLU extension
+    uses: ./.github/workflows/pixel-v2-native-engine.yml
+
   build-android-arm64:
-    name: Build isolated Mali TPU probe APK
+    name: Build isolated Mali TPU and image-generation APK
+    needs: build-v2-native
     runs-on: ubuntu-22.04
     timeout-minutes: 120
 
@@ -105,6 +113,65 @@ jobs:
         with:
           packages: "ndk;27.1.12297006 cmake;3.31.1"
 
+      - name: Download V2 native engine artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: Pixel-Native-Engines-arm64
+          path: ${{ runner.temp }}/pixel-native-engines
+
+      - name: Stage isolated V2 Vulkan engine and backend plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="${RUNNER_TEMP}/pixel-native-engines/vulkan/lib"
+          DEST="android/app/src/main/v2-jniLibs/arm64-v8a"
+          LEGACY_ROOTS=(
+            "android/app/src/main/jniLibs"
+            "android/app/src/main/mega-sdk/jniLibs"
+          )
+          MAIN_SOURCE="${SOURCE}/libstable-diffusion-vulkan.so"
+          MAIN_DEST="libpixel-stable-diffusion-v2-vulkan.so"
+          if [[ ! -f "$MAIN_SOURCE" ]]; then
+            echo "::error::The V2 Vulkan engine library is missing from the native artifact."
+            exit 1
+          fi
+          mkdir -p "$DEST"
+          shopt -s nullglob
+          LIBRARIES=("$SOURCE"/*.so)
+          if (( ${#LIBRARIES[@]} == 0 )); then
+            echo "::error::No V2 shared libraries were produced."
+            exit 1
+          fi
+          for LIBRARY in "${LIBRARIES[@]}"; do
+            NAME="$(basename "$LIBRARY")"
+            TARGET_NAME="$NAME"
+            if [[ "$NAME" == "libstable-diffusion-vulkan.so" ]]; then TARGET_NAME="$MAIN_DEST"; fi
+            EXISTING_PATH=""
+            for ROOT in "${LEGACY_ROOTS[@]}"; do
+              if [[ -d "$ROOT" ]]; then
+                CANDIDATE="$(find "$ROOT" -type f -name "$TARGET_NAME" -print -quit)"
+                if [[ -n "$CANDIDATE" ]]; then
+                  if cmp -s "$LIBRARY" "$CANDIDATE"; then EXISTING_PATH="$CANDIDATE"
+                  else echo "::error::V2 library collision with different app library: $TARGET_NAME"; exit 1; fi
+                fi
+              fi
+            done
+            if [[ -e "$DEST/$TARGET_NAME" ]]; then echo "::error::Duplicate V2 library: $TARGET_NAME"; exit 1; fi
+            if [[ -n "$EXISTING_PATH" ]]; then echo "Reusing identical shared dependency: $TARGET_NAME"
+            else cp "$LIBRARY" "$DEST/$TARGET_NAME"; fi
+          done
+          MAIN_LIBRARY="$DEST/$MAIN_DEST"
+          readelf -d "$MAIN_LIBRARY" | grep -F 'Library soname: [libpixel-stable-diffusion-v2-vulkan.so]'
+          readelf -d "$MAIN_LIBRARY" | grep -F 'Library runpath: [$ORIGIN]'
+          NDK_LLVM="${ANDROID_HOME}/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for SYMBOL in sd_generate_image sd_nnapi_silu_reset_stats sd_nnapi_silu_stats_json; do
+            if ! "$NDK_LLVM/llvm-nm" -D --defined-only "$MAIN_LIBRARY" | grep -Eq "[[:space:]]$SYMBOL$"; then
+              echo "::error::V2 engine is missing exported symbol: $SYMBOL"; exit 1
+            fi
+          done
+          for LIBRARY in "$DEST"/*.so; do readelf -d "$LIBRARY" | grep -F 'Library runpath: [$ORIGIN]' >/dev/null; done
+          echo "Staged V2 Vulkan engine and ${#LIBRARIES[@]} shared libraries."
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -151,7 +218,8 @@ jobs:
             lib/arm64-v8a/libstable-diffusion.so \
             lib/arm64-v8a/libstable-diffusion_vulkan.so \
             lib/arm64-v8a/libstable-diffusion_opencl.so \
-            lib/arm64-v8a/libmega.so; do
+            lib/arm64-v8a/libmega.so \
+            lib/arm64-v8a/libpixel-stable-diffusion-v2-vulkan.so; do
             if ! grep -Fqx "$REQUIRED_LIBRARY" <<<"$APK_ENTRIES"; then
               echo "::error::Required native library is missing: $REQUIRED_LIBRARY"
               exit 1
@@ -174,6 +242,14 @@ jobs:
             exit 1
           fi
 
+          V2_LIBRARY="$RUNNER_TEMP/libpixel-stable-diffusion-v2-vulkan.so"
+          unzip -p "$APK_PATH" lib/arm64-v8a/libpixel-stable-diffusion-v2-vulkan.so > "$V2_LIBRARY"
+          readelf -h "$V2_LIBRARY" | grep -q AArch64
+          NDK_LLVM="${ANDROID_HOME}/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for SYMBOL in sd_nnapi_silu_reset_stats sd_nnapi_silu_stats_json; do
+            "$NDK_LLVM/llvm-nm" -D --defined-only "$V2_LIBRARY" | grep -Eq "[[:space:]]$SYMBOL$"
+          done
+
           PROBE_LIBRARY="$RUNNER_TEMP/libnnapi_probe.so"
           unzip -p "$APK_PATH" lib/arm64-v8a/libnnapi_probe.so > "$PROBE_LIBRARY"
           readelf -h "$PROBE_LIBRARY" | grep -q AArch64
@@ -194,7 +270,7 @@ jobs:
           Package ID: ${EXPECTED_PACKAGE_ID}
           Signing: Persistent Pixel Edition release key
           Installation: Independent app; does not replace Stable or V2.
-          Purpose: Read-only Android NNAPI device inventory and hardware diagnostics.
+          Purpose: NNAPI diagnostics plus experimental V2 image generation with Tensor G2 SiLU offload.
 
           1. Extract this artifact ZIP.
           2. Install ${ARTIFACT_STEM}.apk.

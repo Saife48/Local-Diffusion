@@ -301,6 +301,11 @@ class NativeEngineV2 {
     );
     _systemInfo = _lib.lookupFunction<Pointer<Utf8> Function(),
         Pointer<Utf8> Function()>('sd_get_system_info');
+    _nnapiSiluResetStats = _lib.lookupFunction<Void Function(), void Function()>(
+      'sd_nnapi_silu_reset_stats',
+    );
+    _nnapiSiluStatsJson = _lib.lookupFunction<Pointer<Utf8> Function(),
+        Pointer<Utf8> Function()>('sd_nnapi_silu_stats_json');
   }
 
   static const int minimumAndroidApiLevel = 28;
@@ -369,6 +374,8 @@ class NativeEngineV2 {
     Pointer<UintPtr>,
   ) _deviceMemory;
   late final Pointer<Utf8> Function() _systemInfo;
+  late final void Function() _nnapiSiluResetStats;
+  late final Pointer<Utf8> Function() _nnapiSiluStatsJson;
 
   Never _fail(String operation, int status) {
     final pointer = _lastError();
@@ -420,6 +427,15 @@ class NativeEngineV2 {
   /// This is diagnostic metadata, not a per-core CPU or GPU utilization metric.
   String get systemInfo {
     final pointer = _systemInfo();
+    return pointer.address == 0 ? '' : pointer.toDartString();
+  }
+
+  /// Reset per-generation statistics from the experimental Tensor G2 NNAPI kernel.
+  void resetNnapiSiluStats() => _nnapiSiluResetStats();
+
+  /// Statistics from the last completed V2 generation's NNAPI SiLU offload.
+  String get nnapiSiluStatsJson {
+    final pointer = _nnapiSiluStatsJson();
     return pointer.address == 0 ? '' : pointer.toDartString();
   }
 

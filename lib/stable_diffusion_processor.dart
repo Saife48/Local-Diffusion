@@ -787,6 +787,7 @@ class StableDiffusionProcessor {
                   );
                 }
 
+                v2Engine!.resetNnapiSiluStats();
                 final stopwatch = Stopwatch()..start();
                 final images = v2Context!.generateTextToImage(
                   prompt: prompt,
@@ -809,6 +810,13 @@ class StableDiffusionProcessor {
                   vaeTiling: message['vaeTiling'] == true,
                 );
                 stopwatch.stop();
+                final nnapiStats = v2Engine!.nnapiSiluStatsJson;
+                _collectedLogs.add('Tensor G2 NNAPI SiLU statistics: $nnapiStats');
+                mainSendPort.send({
+                  'type': 'log',
+                  'level': 0,
+                  'message': 'Tensor G2 NNAPI SiLU statistics: $nnapiStats',
+                });
 
                 if (images.isEmpty) {
                   throw StateError('Native Engine V2 returned no image.');

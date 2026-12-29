@@ -84,3 +84,10 @@ V1.5.6 on-device FP16 suite results: residual ADD, SiLU (LOGISTIC+MUL), BATCH_MA
 For small tensors, the CPU reference was faster on residual ADD (0.061 ms vs 1.014 ms), SiLU (0.337 ms vs 0.739 ms), BATCH_MATMUL (0.049 ms vs 0.419 ms), and attention (0.090 ms vs 0.449 ms). These are small-graph timings and cannot be extrapolated to larger networks. Earlier Conv2D probes showed the accelerator faster on the tested INT8 and FP16 convolution shapes. Some output hashes differed although FP16-decoded numerical error was zero; V1.5.7 now reports bitwise and numerical equality independently.
 
 V1.5.7 adds larger UNet-like tensors and isolated GroupNorm primitive variants to determine scaling and whether unsupported MEAN/SUB operations are fundamentally unsupported or rejected because of graph shape/broadcast constraints. No end-to-end performance claim or integration decision is made until these tests and a representative complete denoiser block are benchmarked.
+
+
+## V1.5.8 Tensor G2 NNAPI image-generation experiment
+
+The pinned V2 native build now applies an Android-only GGML custom kernel for large FP16/FP32 SiLU activations. It targets only the NNAPI accelerator whose reported name is exactly `google-edgetpu`, using one-device compilation. The NNAPI reference CPU is never selected. If operation support, compilation or execution fails, the activation is calculated on CPU. After each V2 text-to-image run, Dart records selected-kernel calls, TPU executions, fallback counts, compile/execution failures, processed elements, NNAPI compute time and total kernel time.
+
+This is deliberately limited to one real denoiser operation. It does not establish an end-to-end speedup; host↔TPU transfer overhead may outweigh accelerator execution. Compare identical V2 CPU and V2 Vulkan+NNAPI runs with the same model, prompt, seed, sampler, steps, resolution and thermal starting state. Verify image quality before retaining the path.

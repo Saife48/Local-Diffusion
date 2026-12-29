@@ -54,13 +54,17 @@ jobs:
           path: native/stable-diffusion.cpp
           submodules: recursive
 
+      - name: Apply experimental Tensor G2 NNAPI SiLU kernel
+        shell: bash
+        run: bash scripts/apply_nnapi_silu_extension.sh native/stable-diffusion.cpp
+
       - name: Restore pinned native CMake build trees
         uses: actions/cache@v4
         with:
           path: |
             build/native-cpu
             build/native-vulkan
-          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v3-hash-both
+          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v4-nnapi-silu
 
       - name: Install build tools
         shell: bash
@@ -158,7 +162,7 @@ jobs:
             fi
 
             "$LLVM_BIN/llvm-nm" -D --defined-only "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/exported-symbols.txt"
-            for symbol in sd_ctx_create sd_ctx_preload_models sd_generate_image sd_result_get_image sd_tensor_data sd_list_devices sd_device_memory sd_get_system_info sd_get_num_physical_cores sd_upscaler_create sd_upscaler_free sd_upscaler_get_scale sd_upscale sd_commit; do
+            for symbol in sd_ctx_create sd_ctx_preload_models sd_generate_image sd_result_get_image sd_tensor_data sd_list_devices sd_device_memory sd_get_system_info sd_get_num_physical_cores sd_upscaler_create sd_upscaler_free sd_upscaler_get_scale sd_upscale sd_commit sd_nnapi_silu_reset_stats sd_nnapi_silu_stats_json; do
               if ! grep -Eq "[[:space:]]$symbol$" "$DIST_DIR/exported-symbols.txt"; then
                 echo "::error::Missing expected C API symbol: $symbol"
                 exit 1
@@ -197,7 +201,7 @@ jobs:
           Backend preference: first available Vulkan device, then CPU
           OpenCL: not built for this Pixel/Mali V2 configuration
           OpenMP: disabled; GGML native thread pool is used
-          Integration status: Text-to-Image worker-isolate integration is present on pixel-v2-experimental; Pixel device runtime testing is pending.
+          Integration status: Text-to-Image worker-isolate integration includes an experimental Tensor G2 NNAPI SiLU kernel. The exact google-edgetpu device is selected explicitly; unsupported/failed NNAPI operations use CPU fallback. Pixel device performance and output correctness are pending.
           Compatibility: the legacy app C ABI is separately packaged and is not replaced by this V2 library.
           Packaging: the V2 APK workflow stages the Vulkan libraries beside legacy backends after collision and ELF checks.
           EOF

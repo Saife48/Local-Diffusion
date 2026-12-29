@@ -183,3 +183,12 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - Connected the standalone upscaler page to the selected Native V2 CPU/Vulkan backend when the experimental engine is selected. The Legacy CPU route remains available when a legacy backend is selected.
 - V2 upscaling now uses the upscaler model's actual native scale and a conservative 128-pixel tile size; the previous UI hardcoded 4× regardless of model metadata.
 - This is an integration checkpoint, not a speed or quality claim. Pixel-side Vulkan compatibility, thermal behavior, actual upscale time and output quality still need testing.
+
+
+## V1.5.8 — Tensor G2 image-generation offload experiment
+
+- Added an experimental GGML custom-kernel hook for large SiLU activations in the V2 denoiser path.
+- The kernel explicitly selects the NNAPI device named `google-edgetpu`; it never compiles against `nnapi-reference`.
+- Reports selected calls, compiled plans, TPU executions, CPU fallbacks, failures, processed elements and timing after each V2 text-to-image generation.
+- If the TPU does not support a dtype/shape or execution fails, the operation is calculated on CPU to preserve generation correctness.
+- This first experiment does not yet offload attention, matrix multiplication, normalization, text encoding or VAE operations.
