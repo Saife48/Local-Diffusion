@@ -91,3 +91,8 @@ V1.5.7 adds larger UNet-like tensors and isolated GroupNorm primitive variants t
 The pinned V2 native build now applies an Android-only GGML custom kernel for large FP16/FP32 SiLU activations. It targets only the NNAPI accelerator whose reported name is exactly `google-edgetpu`, using one-device compilation. The NNAPI reference CPU is never selected. If operation support, compilation or execution fails, the activation is calculated on CPU. After each V2 text-to-image run, Dart records selected-kernel calls, TPU executions, fallback counts, compile/execution failures, processed elements, NNAPI compute time and total kernel time.
 
 This is deliberately limited to one real denoiser operation. It does not establish an end-to-end speedup; host↔TPU transfer overhead may outweigh accelerator execution. Compare identical V2 CPU and V2 Vulkan+NNAPI runs with the same model, prompt, seed, sampler, steps, resolution and thermal starting state. Verify image quality before retaining the path.
+
+
+## V1.5.8 build-fix follow-up
+
+The first native build exposed that explicit NNAPI device APIs used by the TPU kernel are annotated as Android API 29. The experimental V2 native libraries are therefore built against Android API 29, and the V2 loader now refuses to load them below API 29 (the app's existing Legacy CPU fallback remains available there). The kernel registration hook is applied to every GGML compute backend device, including Vulkan, not only the CPU backend, so large denoiser SiLU operations on the selected Vulkan compute backend can be considered for NNAPI offload. This does not alter the stable app or legacy native engine.

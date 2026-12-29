@@ -40,11 +40,12 @@ inc = '#include "ggml-ext.h"\n'
 if '#include "core/nnapi_silu_extension.h"' not in text:
     if inc not in text: raise SystemExit("GGML extension include anchor was not found.")
     text = text.replace(inc, inc + '#include "core/nnapi_silu_extension.h"\n', 1)
-reg = "    sd_cpu::register_extensions(device);\n"
+reg = "    auto device    = ggml_backend_get_device(backend);\n"
 if "sd_nnapi_silu_register(device);" not in text:
-    if reg not in text: raise SystemExit("CPU backend registration anchor was not found.")
+    if reg not in text: raise SystemExit("backend device registration anchor was not found.")
     text = text.replace(reg, reg + """#ifdef SD_ENABLE_NNAPI_SILU
-    // Tensor G2 experiment: select only google-edgetpu; failures use CPU.
+    // Register on every compute backend (CPU and Vulkan), so the denoiser's
+    // selected backend can offload large SiLU nodes to google-edgetpu.
     sd_nnapi_silu_register(device);
 #endif
 """, 1)

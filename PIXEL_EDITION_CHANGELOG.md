@@ -192,3 +192,10 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - Reports selected calls, compiled plans, TPU executions, CPU fallbacks, failures, processed elements and timing after each V2 text-to-image generation.
 - If the TPU does not support a dtype/shape or execution fails, the operation is calculated on CPU to preserve generation correctness.
 - This first experiment does not yet offload attention, matrix multiplication, normalization, text encoding or VAE operations.
+
+
+### V1.5.8 build-fix follow-up
+
+- Corrected the V2 native NDK API target to Android API 29, required by NNAPI explicit-device APIs.
+- Raised only the experimental V2 loader minimum to API 29; older Android versions retain the existing Legacy CPU route.
+- Registered the NNAPI SiLU extension on every GGML backend device, including Vulkan, so the actual denoiser compute backend can select the offload kernel.

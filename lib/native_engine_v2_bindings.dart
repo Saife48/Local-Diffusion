@@ -67,7 +67,7 @@ final class _SdLora extends Struct {
 }
 
 /// Isolated bindings for the pinned opaque-options stable-diffusion.cpp API.
-/// The packaged V2 native library requires Android API 28 or newer.
+/// The experimental V2 native library requires Android API 29 or newer because the Tensor G2 NNAPI extension uses explicit-device APIs introduced in API 29.
 /// Never pass this library to the legacy FFIBindings class.
 class NativeEngineV2 {
   static SendPort? _progressPort;
@@ -308,7 +308,7 @@ class NativeEngineV2 {
         Pointer<Utf8> Function()>('sd_nnapi_silu_stats_json');
   }
 
-  static const int minimumAndroidApiLevel = 28;
+  static const int minimumAndroidApiLevel = 29;
 
   /// Open the separately packaged V2 library only after the host has checked
   /// Build.VERSION.SDK_INT. V2's FFmpeg helper references posix_spawn APIs
