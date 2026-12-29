@@ -27,6 +27,11 @@ class PixelSettingsPage extends StatelessWidget {
       builder: (context, _) {
         final maximum = preferences.detectedCpuCores;
         final workers = preferences.effectiveCpuThreads;
+        final allowedCpuSlots = preferences.androidAllowedCpuSlots;
+        final possibleCpuSlots = preferences.devicePossibleCpuSlots;
+        final onlineCpuSlots = preferences.deviceOnlineCpuSlots;
+        final runtimeProcessors = preferences.runtimeProcessorCount;
+        final nativeCoreEstimate = preferences.legacyNativeCoreEstimate;
         return Scaffold(
           appBar: AppBar(
             title: const Text('Pixel Edition Settings'),
@@ -146,18 +151,48 @@ class PixelSettingsPage extends StatelessWidget {
                         },
                         title: const Text('Max throughput'),
                         subtitle: const Text(
-                          'Uses all detected CPU cores as inference workers. May increase heat and battery use.',
+                          'Uses all CPU worker slots currently available to the app. May increase heat and battery use.',
                         ),
                       ),
                       const Divider(),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Detected CPU cores'),
+                        title: const Text('Maximum selectable CPU workers'),
                         trailing: Text(
                           maximum.toString(),
                           style: theme.textTheme.h4,
                         ),
                       ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('CPU slots allowed to this app'),
+                        trailing: Text(allowedCpuSlots?.toString() ?? 'Unavailable'),
+                      ),
+                      if (possibleCpuSlots != null)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Device CPU IDs (possible)'),
+                          trailing: Text(possibleCpuSlots.toString()),
+                        ),
+                      if (onlineCpuSlots != null)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('OS-online CPU IDs'),
+                          trailing: Text(onlineCpuSlots.toString()),
+                        ),
+                      if (runtimeProcessors > 0)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Dart runtime execution units'),
+                          trailing: Text(runtimeProcessors.toString()),
+                        ),
+                      if (nativeCoreEstimate != null)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Legacy native core estimate'),
+                          subtitle: const Text('Diagnostic only; does not cap Android CPU slots.'),
+                          trailing: Text(nativeCoreEstimate.toString()),
+                        ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Selected inference workers'),
@@ -167,9 +202,9 @@ class PixelSettingsPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'This setting controls the native inference worker count only. Android still schedules those threads. It does not pin work to the Cortex-X1/A78 clusters, change CPU frequencies, or modify kernel settings.',
-                        style: TextStyle(fontSize: 12),
+                      Text(
+                        'Worker-limit source: ${preferences.cpuDetectionSource}. The limit prefers Android’s current process CPU mask, then the OS-online CPU list. The native worker count does not pin threads to Cortex-X1/A78 clusters, change CPU frequencies, or modify kernel settings. Vulkan GPU execution is still controlled by the Vulkan backend and driver.',
+                        style: const TextStyle(fontSize: 12),
                       ),
                       const SizedBox(height: 8),
                       const Text(

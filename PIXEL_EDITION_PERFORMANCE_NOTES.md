@@ -87,3 +87,10 @@ This is adapter/static-analysis coverage only. It is not yet wired into the app,
 ## V2 standalone upscaler adapter
 
 The isolated V2 Dart adapter now contains a separate upscaler context using the pinned `sd_upscaler_create` / `sd_upscale` API. It accepts an RGB U8 input tensor, uses the selected CPU/Vulkan device, and records the actual native scale. This has passed Flutter static analysis, but has not been loaded with an upscaler model or tested on the Pixel.
+
+
+## 2026-12-29 — CPU worker limit correction
+
+The settings page previously used the legacy native `get_num_physical_cores()` result as its primary limit, clamped by the Dart runtime count. The app now prefers the current process CPU mask from `/proc/self/status` (`Cpus_allowed_list`), then the sysfs online-CPU list, then the runtime and native fallbacks. This distinguishes CPUs allowed to the app from a native physical-core estimate. The settings page displays the diagnostics separately. The mask is read-only; no affinity or kernel settings are changed.
+
+This corrects worker-count reporting only. It is not a performance claim. CPU worker-count choices still require same-model, same-settings on-device benchmarks, and CPU worker count does not directly indicate Mali GPU utilization.
