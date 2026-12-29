@@ -141,9 +141,34 @@ class PixelHardwareDiagnosticsCard extends StatefulWidget {
 
 class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsCard> {
   late Future<PixelHardwareSnapshot> _future;
+  bool _benchmarkRunning = false;
+  String? _benchmarkReport;
   @override
   void initState() { super.initState(); _future = PixelHardwareSnapshot.collect(); }
   void _refresh() => setState(() => _future = PixelHardwareSnapshot.collect());
+
+  Future<void> _runNnapiBenchmark() async {
+    if (_benchmarkRunning) return;
+    setState(() {
+      _benchmarkRunning = true;
+      _benchmarkReport = null;
+    });
+    try {
+      final raw = await _platformInfoChannel.invokeMethod<String>(
+        'nnapiConv2dBenchmark',
+      );
+      final decoded = raw == null ? <String, dynamic>{'error': 'No benchmark response'} : jsonDecode(raw);
+      if (!mounted) return;
+      setState(() {
+        _benchmarkReport = const JsonEncoder.withIndent('  ').convert(decoded);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _benchmarkReport = 'Benchmark failed: $error');
+    } finally {
+      if (mounted) setState(() => _benchmarkRunning = false);
+    }
+  }
 
   Future<void> _copyReport() async {
     try {
@@ -196,6 +221,43 @@ class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsC
                   Expanded(child: Text(entry.key, style: const TextStyle(fontSize: 12))),
                   Flexible(child: Text(entry.value, textAlign: TextAlign.end, style: const TextStyle(fontSize: 12))),
                 ])),
+            ],
+            const Divider(height: 24),
+            const Text(
+              'Tensor G2 accelerator workload test',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Runs small INT8 and FP16 2D convolution tests. The accelerator is selected by itself, then compared with the NNAPI CPU reference. This does not generate an image.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: _benchmarkRunning ? null : _runNnapiBenchmark,
+                icon: _benchmarkRunning
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.speed),
+                label: Text(_benchmarkRunning ? 'Running benchmark…' : 'Run TPU benchmark'),
+              ),
+            ),
+            if (_benchmarkReport != null) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Benchmark report',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              SelectableText(
+                _benchmarkReport!,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+              ),
             ],
           ]);
         },

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(pixel_nnapi_probe LANGUAGES CXX)
 
-add_library(nnapi_probe SHARED nnapi_probe.cpp)
+add_library(nnapi_probe SHARED nnapi_probe.cpp nnapi_conv_benchmark.cpp)
 
 find_library(android_log_lib log)
 find_library(android_neuralnetworks_lib neuralnetworks)

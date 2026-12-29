@@ -8,6 +8,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
+import java.util.concurrent.Executors
 
 class MainActivity: FlutterActivity() {
     private val generationChannel = "local_diffusion/generation_service"
@@ -15,6 +16,8 @@ class MainActivity: FlutterActivity() {
     private val platformInfoChannel = "local_diffusion/platform_info"
 
     private external fun nativeEnumerateNnapiDevices(): String
+    private external fun nativeBenchmarkNnapiConv2d(): String
+    private val nnapiBenchmarkExecutor = Executors.newSingleThreadExecutor()
 
     companion object {
         init {
@@ -38,6 +41,22 @@ class MainActivity: FlutterActivity() {
                                 error.message ?: error.javaClass.simpleName,
                                 null
                             )
+                        }
+                    }
+                    "nnapiConv2dBenchmark" -> {
+                        nnapiBenchmarkExecutor.execute {
+                            try {
+                                val report = nativeBenchmarkNnapiConv2d()
+                                runOnUiThread { result.success(report) }
+                            } catch (error: Throwable) {
+                                runOnUiThread {
+                                    result.error(
+                                        "NNAPI_BENCHMARK_FAILED",
+                                        error.message ?: error.javaClass.simpleName,
+                                        null
+                                    )
+                                }
+                            }
                         }
                     }
                     else -> result.notImplemented()
