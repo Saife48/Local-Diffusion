@@ -62,14 +62,6 @@ int AddOperand(ANeuralNetworksModel* model,
     return ANeuralNetworksModel_addOperand(model, &type);
 }
 
-int AddInt32Constant(ANeuralNetworksModel* model, int32_t value) {
-    const int addStatus = AddOperand(model, ANEURALNETWORKS_INT32, {});
-    if (addStatus != ANEURALNETWORKS_NO_ERROR) return addStatus;
-    // The scalar operands are added in order after input/filter/bias:
-    // left, right, top, bottom, stride width, stride height, fused activation.
-    return ANEURALNETWORKS_NO_ERROR;
-}
-
 struct ConvGraph {
     ANeuralNetworksModel* model = nullptr;
     std::vector<uint8_t> quantizedFilter;
@@ -157,15 +149,9 @@ bool BuildConvGraph(bool useFloat16, ConvGraph* graph, int* failedStatus) {
 
     // Operands 3..9 are explicit padding, stride and fused activation scalars.
     const int32_t scalarValues[] = {0, 0, 0, 0, 1, 1, ANEURALNETWORKS_FUSED_NONE};
-    for (int32_t value : scalarValues) {
+    for (uint32_t i = 0; i < 7; ++i) {
         *failedStatus = AddOperand(graph->model, ANEURALNETWORKS_INT32, {});
         if (*failedStatus != ANEURALNETWORKS_NO_ERROR) return false;
-        const uint32_t operandIndex = static_cast<uint32_t>(&value - scalarValues);
-        // The range-for value is a copy, so use the explicit loop below instead.
-        (void)operandIndex;
-    }
-    // Set the scalar values by their fixed operand indexes.
-    for (uint32_t i = 0; i < 7; ++i) {
         *failedStatus = ANeuralNetworksModel_setOperandValue(
             graph->model, static_cast<int32_t>(3 + i),
             &scalarValues[i], sizeof(int32_t));
