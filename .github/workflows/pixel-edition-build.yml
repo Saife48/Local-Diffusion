@@ -11,6 +11,7 @@ on:
       - 'pubspec.lock'
       - 'scripts/build_mega_android_sdk.sh'
       - '.github/workflows/pixel-v2-native-engine.yml'
+      - '.github/workflows/pixel-edition-build.yml'
   workflow_dispatch:
 
 permissions:
@@ -98,6 +99,12 @@ jobs:
           name: Pixel-Native-Engines-arm64
           path: ${{ runner.temp }}/pixel-native-engines
 
+      - name: Set up Java for Android SDK tools
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Set up Android SDK and NDK for V2 packaging
         uses: android-actions/setup-android@v3
         with:
@@ -174,12 +181,6 @@ jobs:
           mkdir -p android/app/src/main/assets/licenses
           cp android/app/src/main/mega-sdk/MEGA-SDK-LICENSE.txt android/app/src/main/assets/licenses/MEGA-SDK-LICENSE.txt
 
-      - name: Set up Java for Flutter Android build
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
