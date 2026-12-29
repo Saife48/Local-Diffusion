@@ -1591,7 +1591,14 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                 Navigator.pop(context);
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(builder: (context) => const UpscalerPage()),
+                  MaterialPageRoute(
+                    builder: (context) => UpscalerPage(
+                      useNativeEngineV2: _selectedBackend.startsWith('V2 '),
+                      nativeEngineV2Backend:
+                          _selectedBackend.contains('CPU') ? 'cpu' : 'vulkan',
+                      androidApiLevel: _nativeEngineV2AndroidApiLevel,
+                    ),
+                  ),
                 );
               },
             ),

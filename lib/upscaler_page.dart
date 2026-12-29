@@ -22,7 +22,16 @@ import 'pixel_settings_page.dart';
 import 'pixel_edition_preferences.dart';
 
 class UpscalerPage extends StatefulWidget {
-  const UpscalerPage({super.key});
+  const UpscalerPage({
+    super.key,
+    this.useNativeEngineV2 = false,
+    this.nativeEngineV2Backend = 'vulkan',
+    this.androidApiLevel = 0,
+  });
+
+  final bool useNativeEngineV2;
+  final String nativeEngineV2Backend;
+  final int androidApiLevel;
 
   @override
   State<UpscalerPage> createState() => _UpscalerPageState();
@@ -42,6 +51,7 @@ class _UpscalerPageState extends State<UpscalerPage> {
   Map<String, bool> loadedComponents = {};
   bool _isError = false;
   double _sliderValue = 0.5;
+  int _upscaleScale = 4;
 
   @override
   void dispose() {
@@ -162,36 +172,73 @@ class _UpscalerPageState extends State<UpscalerPage> {
       return;
     }
 
-    _processor = UpscalerProcessor(
+    _processor?.dispose();
+    final processor = UpscalerProcessor(
       modelPath: selectedModel,
-      nThreads: PixelEditionPreferences.instance.effectiveCpuThreadsForModel(selectedModel),
+      nThreads: PixelEditionPreferences.instance
+          .effectiveCpuThreadsForModel(selectedModel),
       wtype: SDType.NONE,
+      useNativeEngineV2: widget.useNativeEngineV2,
+      nativeEngineV2Backend: widget.nativeEngineV2Backend,
+      androidApiLevel: widget.androidApiLevel,
+      nativeEngineV2Library: 'libpixel-stable-diffusion-v2-vulkan.so',
+      tileSize: 128,
     );
+    _processor = processor;
 
-    setState(() {
-      loadedComponents['Model'] = true;
-    });
-
-    _processor?.imageStream.listen(
+    processor.imageStream.listen(
       (upscaledImageBytes) async {
-        final fileName =
-            _originalFileName?.replaceAll(RegExp(r'\.[^\.]+$'), '_x4.png');
+        if (!mounted || _processor != processor) return;
+        final scale = processor.scale ?? _upscaleScale;
+        final fileName = _originalFileName?.replaceAll(
+          RegExp(r'\.[^\.]+$'),
+          '_x${scale}.png',
+        );
         if (fileName != null) {
           await Gal.putImageBytes(upscaledImageBytes, name: fileName);
         }
+        if (!mounted || _processor != processor) return;
         setState(() {
+          _upscaleScale = scale;
           _outputImage = Image.memory(upscaledImageBytes);
           _isProcessing = false;
-          _status = 'Upscaling complete';
+          _status =
+              'Upscaling complete • ${scale}× • ${processor.backendLabel}';
         });
       },
       onError: (error) {
+        if (!mounted || _processor != processor) return;
         setState(() {
           _isProcessing = false;
           _showTemporaryError('Error: $error');
         });
       },
     );
+
+    setState(() {
+      _status = widget.useNativeEngineV2
+          ? 'Loading Native V2 ${widget.nativeEngineV2Backend.toUpperCase()} upscaler...'
+          : 'Loading legacy CPU upscaler...';
+    });
+    try {
+      await processor.ready;
+      if (!mounted || _processor != processor) return;
+      setState(() {
+        _upscaleScale = processor.scale ?? 4;
+        loadedComponents['Model'] = true;
+        _status =
+            'Ready • ${processor.backendLabel} • ${_upscaleScale}× • tile 128';
+      });
+    } catch (error) {
+      if (!mounted || _processor != processor) return;
+      processor.dispose();
+      _processor = null;
+      setState(() {
+        loadedComponents['Model'] = false;
+        _isProcessing = false;
+      });
+      _showTemporaryError('Could not load upscaler: $error');
+    }
   }
 
   Future<void> _pickImage() async {
@@ -237,7 +284,7 @@ class _UpscalerPageState extends State<UpscalerPage> {
       return;
     }
 
-    if (_processor == null) {
+    if (_processor == null || loadedComponents['Model'] != true) {
       _showTemporaryError('Please load an upscaler model first');
       return;
     }
@@ -248,12 +295,12 @@ class _UpscalerPageState extends State<UpscalerPage> {
     });
 
     try {
-      _processor!.upscaleImage(
+      await _processor!.upscaleImage(
         inputData: _processedInputBytes!,
         width: _imageWidth!,
         height: _imageHeight!,
         channel: 3,
-        upscaleFactor: 4,
+        upscaleFactor: _upscaleScale,
       );
     } catch (e) {
       setState(() {
@@ -585,9 +632,8 @@ class _UpscalerPageState extends State<UpscalerPage> {
                     before: Image.file(
                       _inputImage!,
                       fit: BoxFit.contain,
-                      width:
-                          _imageWidth! * 4.0, // Scale up to match upscaled size
-                      height: _imageHeight! * 4.0,
+                      width: _imageWidth! * _upscaleScale.toDouble(),
+                      height: _imageHeight! * _upscaleScale.toDouble(),
                       filterQuality:
                           FilterQuality.none, // Shows original pixels clearly
                     ),

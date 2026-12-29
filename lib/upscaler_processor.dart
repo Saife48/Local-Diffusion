@@ -3,29 +3,100 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+
 import 'package:ffi/ffi.dart';
 import 'package:image/image.dart' as img;
+
 import 'ffi_bindings.dart';
+import 'native_engine_v2_bindings.dart';
 import 'sd_image.dart';
 
+/// Runs upscaling outside the UI isolate.
+///
+/// Experimental builds can route through Native Engine V2 CPU/Vulkan. Legacy
+/// backends retain the original CPU implementation.
 class UpscalerProcessor {
   final String modelPath;
   final int nThreads;
   final SDType wtype;
-  late Isolate _isolate;
-  late SendPort _sendPort;
+  final bool useNativeEngineV2;
+  final String nativeEngineV2Backend;
+  final String nativeEngineV2Library;
+  final int androidApiLevel;
+  final int tileSize;
+
+  Isolate? _isolate;
+  SendPort? _sendPort;
+  bool _disposed = false;
   final ReceivePort _receivePort = ReceivePort();
+  final Completer<void> _ready = Completer<void>();
   final StreamController<Uint8List> _imageController =
       StreamController<Uint8List>.broadcast();
 
+  int? _scale;
+  String? _activeBackend;
+
   Stream<Uint8List> get imageStream => _imageController.stream;
+  Future<void> get ready => _ready.future;
+  int? get scale => _scale;
+  String get backendLabel => _activeBackend ?? 'Not initialized';
 
   UpscalerProcessor({
     required this.modelPath,
     required this.nThreads,
     required this.wtype,
+    this.useNativeEngineV2 = false,
+    this.nativeEngineV2Backend = 'vulkan',
+    this.nativeEngineV2Library = 'libpixel-stable-diffusion-v2-vulkan.so',
+    this.androidApiLevel = 0,
+    this.tileSize = 128,
   }) {
+    _receivePort.listen(_handleMessage);
     _initializeIsolate();
+  }
+
+  void _handleMessage(dynamic message) {
+    if (_disposed || message is! Map) {
+      if (message is SendPort && !_disposed) _sendPort = message;
+      return;
+    }
+    if (message['type'] == 'sendPort') {
+      final port = message['port'];
+      if (port is SendPort) _sendPort = port;
+      return;
+    }
+
+    switch (message['type']) {
+      case 'ready':
+        final scaleValue = message['scale'];
+        if (scaleValue is num && scaleValue.toInt() > 0) {
+          _scale = scaleValue.toInt();
+        }
+        _activeBackend = message['backend']?.toString() ??
+            (useNativeEngineV2 ? 'Native V2' : 'Legacy CPU');
+        if (!_ready.isCompleted) _ready.complete();
+        break;
+      case 'upscaled':
+        final scaleValue = message['scale'];
+        if (scaleValue is num && scaleValue.toInt() > 0) {
+          _scale = scaleValue.toInt();
+        }
+        final data = message['data'];
+        if (data is Uint8List && !_imageController.isClosed) {
+          _imageController.add(data);
+        }
+        break;
+      case 'error':
+        final error = Exception(
+          message['message']?.toString() ?? 'Upscaler error',
+        );
+        if (!_ready.isCompleted) {
+          _ready.completeError(error);
+        } else if (!_imageController.isClosed) {
+          _imageController.addError(error);
+        }
+        break;
+    }
   }
 
   Future<void> _initializeIsolate() async {
@@ -37,155 +108,230 @@ class UpscalerProcessor {
           'modelPath': modelPath,
           'nThreads': nThreads,
           'wtype': wtype.index,
+          'useNativeEngineV2': useNativeEngineV2,
+          'nativeEngineV2Backend': nativeEngineV2Backend,
+          'nativeEngineV2Library': nativeEngineV2Library,
+          'androidApiLevel': androidApiLevel,
+          'tileSize': tileSize,
         },
       );
-
-      _receivePort.listen((message) {
-        if (message is SendPort) {
-          _sendPort = message;
-        } else if (message is Map) {
-          if (message['type'] == 'upscaled') {
-            _imageController.add(message['data']);
-          } else if (message['type'] == 'error') {
-            _imageController.addError(Exception(message['message']));
-          }
-        }
-      });
-    } catch (e) {
-      _imageController.addError(Exception('Failed to initialize upscaler: $e'));
+    } catch (error) {
+      final exception =
+          Exception('Failed to initialize upscaler isolate: $error');
+      if (!_ready.isCompleted) {
+        _ready.completeError(exception);
+      } else if (!_imageController.isClosed) {
+        _imageController.addError(exception);
+      }
     }
   }
 
   static void _isolateEntryPoint(Map<String, dynamic> args) {
-    final SendPort mainSendPort = args['port'];
-    final String modelPath = args['modelPath'];
-    final int nThreads = args['nThreads'];
-    final int wtype = args['wtype'];
+    final SendPort mainSendPort = args['port'] as SendPort;
+    final String modelPath = args['modelPath'] as String;
+    final int nThreads = args['nThreads'] as int;
+    final int wtype = args['wtype'] as int;
+    final bool useV2 = args['useNativeEngineV2'] == true;
+    final String v2Backend =
+        args['nativeEngineV2Backend']?.toString() ?? 'vulkan';
+    final String v2Library = args['nativeEngineV2Library']?.toString() ??
+        'libpixel-stable-diffusion-v2-vulkan.so';
+    final int apiLevel = args['androidApiLevel'] as int? ?? 0;
+    final int tileSize = args['tileSize'] as int? ?? 128;
 
-    // --- Initialize FFI Bindings for CPU within the Upscaler Isolate ---
-    print("Upscaler Isolate: Initializing FFI bindings for CPU backend.");
+    final ReceivePort isolateReceivePort = ReceivePort();
+    NativeEngineV2Upscaler? v2Upscaler;
+    Pointer<Void> legacyUpscalerCtx = nullptr;
+
     try {
-      // Force initialization with the CPU backend library
-      FFIBindings.initializeBindings('CPU');
-      print("Upscaler Isolate: FFI bindings initialized successfully for CPU.");
-    } catch (e) {
-      print(
-          "Upscaler Isolate: FATAL ERROR initializing FFI bindings for CPU: $e");
+      if (!File(modelPath).existsSync()) {
+        throw FileSystemException('Upscaler model file not found', modelPath);
+      }
+
+      if (useV2) {
+        final engine = NativeEngineV2.open(
+          v2Library,
+          androidApiLevel: apiLevel,
+        );
+        v2Upscaler = engine.loadUpscaler(
+          modelPath: modelPath,
+          threads: nThreads.clamp(1, 64).toInt(),
+          backend: v2Backend,
+          tileSize: tileSize,
+        );
+        mainSendPort.send(isolateReceivePort.sendPort);
+        mainSendPort.send({
+          'type': 'ready',
+          'scale': v2Upscaler.scale,
+          'backend': 'Native V2 ${v2Upscaler.backend}',
+        });
+      } else {
+        FFIBindings.initializeBindings('CPU');
+        final modelPathUtf8 = modelPath.toNativeUtf8(allocator: malloc);
+        try {
+          legacyUpscalerCtx = FFIBindings.newUpscalerCtx(
+            modelPathUtf8,
+            nThreads,
+            wtype,
+          );
+        } finally {
+          malloc.free(modelPathUtf8);
+        }
+        if (legacyUpscalerCtx.address == 0) {
+          throw StateError('Legacy CPU upscaler failed to load the model.');
+        }
+        mainSendPort.send(isolateReceivePort.sendPort);
+        mainSendPort.send({
+          'type': 'ready',
+          'scale': 0,
+          'backend': 'Legacy CPU',
+        });
+      }
+    } catch (error) {
       mainSendPort.send({
         'type': 'error',
         'message':
-            'Failed to initialize native library (CPU) in Upscaler isolate: $e'
+            'Error initializing ${useV2 ? 'Native V2' : 'Legacy CPU'} upscaler: $error',
       });
-      // Cannot proceed without FFI bindings
-      // Close the port? Upscaler doesn't have a receive port setup yet here.
-      // We should probably return early.
-      return;
-    }
-    // --- End FFI Initialization ---
-
-    final ReceivePort isolateReceivePort = ReceivePort();
-    mainSendPort.send(isolateReceivePort.sendPort);
-
-    if (!File(modelPath).existsSync()) {
-      mainSendPort.send(
-          {'type': 'error', 'message': 'Model file not found: $modelPath'});
-      return;
-    }
-
-    Pointer<Void> upscalerCtx = nullptr;
-
-    try {
-      final modelPathUtf8 = modelPath.toNativeUtf8();
-      upscalerCtx = FFIBindings.newUpscalerCtx(modelPathUtf8, nThreads, wtype);
-      malloc.free(modelPathUtf8);
-
-      if (upscalerCtx.address == 0) {
-        mainSendPort.send(
-            {'type': 'error', 'message': 'Failed to load upscaler model'});
-        return;
-      }
-    } catch (e) {
-      mainSendPort.send({
-        'type': 'error',
-        'message': 'Error initializing upscaler context: $e'
-      });
+      isolateReceivePort.close();
       return;
     }
 
     isolateReceivePort.listen((message) {
-      if (message is Map) {
-        switch (message['command']) {
-          case 'upscale':
-            try {
-              final Uint8List inputData = message['data'];
-              final int width = message['width'];
-              final int height = message['height'];
-              final int channel = message['channel'];
-              final int upscaleFactor = message['upscaleFactor'];
+      if (message is! Map) return;
+      switch (message['command']) {
+        case 'upscale':
+          try {
+            final inputData = message['data'] as Uint8List;
+            final width = message['width'] as int;
+            final height = message['height'] as int;
+            final channels = message['channel'] as int;
+            if (width < 1 ||
+                height < 1 ||
+                channels != 3 ||
+                inputData.length != width * height * channels) {
+              throw ArgumentError('Upscaler input must be a packed RGB image.');
+            }
 
-              final inputDataPtr = malloc<Uint8>(inputData.length);
-              final inputDataList = inputDataPtr.asTypedList(inputData.length);
-              inputDataList.setAll(0, inputData);
+            late Uint8List pngBytes;
+            var outputScale = 0;
 
-              final inputImage = malloc<SDImage>();
-              inputImage.ref
-                ..width = width
-                ..height = height
-                ..channel = channel
-                ..data = inputDataPtr;
-
-              final upscaledImage = FFIBindings.upscale(
-                  upscalerCtx, inputImage.ref, upscaleFactor);
-
-              final outputWidth = upscaledImage.width;
-              final outputHeight = upscaledImage.height;
-              final outputChannel = upscaledImage.channel;
-              final outputDataPtr = upscaledImage.data;
-              final outputDataLength =
-                  outputWidth * outputHeight * outputChannel;
-
-              final outputBytes = Uint8List.fromList(
-                  outputDataPtr.asTypedList(outputDataLength));
-
-              final rgbaBuffer = Uint8List(outputWidth * outputHeight * 4);
-              for (int i = 0; i < outputDataLength; i += 3) {
-                final rgbaIndex = (i ~/ 3) * 4;
-                rgbaBuffer[rgbaIndex] = outputBytes[i];
-                rgbaBuffer[rgbaIndex + 1] = outputBytes[i + 1];
-                rgbaBuffer[rgbaIndex + 2] = outputBytes[i + 2];
-                rgbaBuffer[rgbaIndex + 3] = 255;
+            if (useV2) {
+              final upscaler = v2Upscaler;
+              if (upscaler == null || upscaler.isClosed) {
+                throw StateError('Native V2 upscaler is not available.');
               }
+              final output = upscaler.upscale(
+                imageData: inputData,
+                width: width,
+                height: height,
+                channels: channels,
+              );
+              if (output.length != 1) {
+                throw StateError(
+                  'Native V2 upscaler returned ${output.length} images.',
+                );
+              }
+              final image = output.single;
+              final rgba = image.toRgba8888();
+              final pngImage = img.Image.fromBytes(
+                width: image.width,
+                height: image.height,
+                bytes: rgba.buffer,
+                numChannels: 4,
+              );
+              pngBytes = Uint8List.fromList(img.encodePng(pngImage));
+              outputScale = upscaler.scale;
+            } else {
+              final inputDataPtr = malloc<Uint8>(inputData.length);
+              final inputImage = malloc<SDImage>();
+              Pointer<Uint8> outputDataPtr = nullptr;
+              try {
+                inputDataPtr.asTypedList(inputData.length).setAll(0, inputData);
+                inputImage.ref
+                  ..width = width
+                  ..height = height
+                  ..channel = channels
+                  ..data = inputDataPtr;
 
-              final image = img.Image.fromBytes(
+                final outputImage =
+                    FFIBindings.upscale(legacyUpscalerCtx, inputImage.ref, 4);
+                final outputWidth = outputImage.width;
+                final outputHeight = outputImage.height;
+                final outputChannels = outputImage.channel;
+                outputDataPtr = outputImage.data;
+                if (outputDataPtr.address == 0 ||
+                    outputWidth < 1 ||
+                    outputHeight < 1 ||
+                    (outputChannels != 1 &&
+                        outputChannels != 3 &&
+                        outputChannels != 4)) {
+                  throw StateError(
+                    'Legacy CPU upscaler returned an invalid image.',
+                  );
+                }
+                final outputLength = outputWidth * outputHeight * outputChannels;
+                final outputBytes = outputDataPtr.asTypedList(outputLength);
+                final rgba = Uint8List(outputWidth * outputHeight * 4);
+                for (var pixel = 0; pixel < outputWidth * outputHeight; pixel++) {
+                  final source = pixel * outputChannels;
+                  final target = pixel * 4;
+                  if (outputChannels == 1) {
+                    final gray = outputBytes[source];
+                    rgba[target] = gray;
+                    rgba[target + 1] = gray;
+                    rgba[target + 2] = gray;
+                  } else {
+                    rgba[target] = outputBytes[source];
+                    rgba[target + 1] = outputBytes[source + 1];
+                    rgba[target + 2] = outputBytes[source + 2];
+                  }
+                  rgba[target + 3] =
+                      outputChannels == 4 ? outputBytes[source + 3] : 255;
+                }
+                final pngImage = img.Image.fromBytes(
                   width: outputWidth,
                   height: outputHeight,
-                  bytes: rgbaBuffer.buffer,
-                  numChannels: 4);
-              final pngBytes = img.encodePng(image);
-
-              mainSendPort.send({
-                'type': 'upscaled',
-                'data': pngBytes,
-              });
-
-              malloc.free(inputDataPtr);
-              malloc.free(inputImage);
-              malloc.free(outputDataPtr);
-            } catch (e) {
-              mainSendPort.send({
-                'type': 'error',
-                'message': 'Error during upscale operation: $e'
-              });
+                  bytes: rgba.buffer,
+                  numChannels: 4,
+                );
+                pngBytes = Uint8List.fromList(img.encodePng(pngImage));
+                if (outputWidth % width == 0 &&
+                    outputHeight % height == 0 &&
+                    outputWidth ~/ width == outputHeight ~/ height) {
+                  outputScale = outputWidth ~/ width;
+                }
+              } finally {
+                if (outputDataPtr.address != 0) malloc.free(outputDataPtr);
+                malloc.free(inputImage);
+                malloc.free(inputDataPtr);
+              }
             }
-            break;
 
-          case 'dispose':
-            if (upscalerCtx.address != 0) {
-              FFIBindings.freeUpscalerCtx(upscalerCtx);
+            mainSendPort.send({
+              'type': 'upscaled',
+              'data': pngBytes,
+              'scale': outputScale,
+            });
+          } catch (error) {
+            mainSendPort.send({
+              'type': 'error',
+              'message': 'Error during upscale operation: $error',
+            });
+          }
+          break;
+        case 'dispose':
+          try {
+            v2Upscaler?.close();
+            if (legacyUpscalerCtx.address != 0) {
+              FFIBindings.freeUpscalerCtx(legacyUpscalerCtx);
+              legacyUpscalerCtx = nullptr;
             }
-            isolateReceivePort.close();
-            break;
-        }
+          } catch (_) {
+            // The isolate is closing; its native allocations are process-local.
+          }
+          isolateReceivePort.close();
+          break;
       }
     });
   }
@@ -197,7 +343,11 @@ class UpscalerProcessor {
     required int channel,
     required int upscaleFactor,
   }) async {
-    _sendPort.send({
+    await _ready.future;
+    if (_disposed) throw StateError('Upscaler has been disposed.');
+    final port = _sendPort;
+    if (port == null) throw StateError('Upscaler worker port is not ready.');
+    port.send({
       'command': 'upscale',
       'data': inputData,
       'width': width,
@@ -208,8 +358,10 @@ class UpscalerProcessor {
   }
 
   void dispose() {
-    _sendPort.send({'command': 'dispose'});
-    _isolate.kill(priority: Isolate.immediate);
+    if (_disposed) return;
+    _disposed = true;
+    _sendPort?.send({'command': 'dispose'});
+    _isolate?.kill(priority: Isolate.immediate);
     _receivePort.close();
     _imageController.close();
   }
