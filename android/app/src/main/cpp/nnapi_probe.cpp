@@ -55,6 +55,7 @@ Java_com_example_local_1diffusion_MainActivity_nativeEnumerateNnapiDevices(
     }
 
     json << ",\"available\":true,\"deviceCount\":" << count << ",\"devices\":[";
+    uint32_t acceleratorCount = 0;
     for (uint32_t i = 0; i < count; ++i) {
         ANeuralNetworksDevice* device = nullptr;
         const int deviceStatus = ANeuralNetworks_getDevice(i, &device);
@@ -73,6 +74,10 @@ Java_com_example_local_1diffusion_MainActivity_nativeEnumerateNnapiDevices(
         const int nameStatus = ANeuralNetworksDevice_getName(device, &name);
         const int versionStatus = ANeuralNetworksDevice_getVersion(device, &version);
         const int typeStatus = ANeuralNetworksDevice_getType(device, &type);
+        if (typeStatus == ANEURALNETWORKS_NO_ERROR &&
+            type == ANEURALNETWORKS_DEVICE_ACCELERATOR) {
+            ++acceleratorCount;
+        }
         const int featureStatus = ANeuralNetworksDevice_getFeatureLevel(device, &featureLevel);
 
         json << ",\"name\":\"" << JsonEscape(nameStatus == ANEURALNETWORKS_NO_ERROR ? name : nullptr) << "\""
@@ -85,6 +90,8 @@ Java_com_example_local_1diffusion_MainActivity_nativeEnumerateNnapiDevices(
              << ",\"featureLevelCode\":" << featureLevel
              << ",\"featureLevelStatus\":" << featureStatus << "}";
     }
-    json << "]}";
+    json << "],\"dedicatedAcceleratorCount\":" << acceleratorCount
+         << ",\"dedicatedAcceleratorExposed\":"
+         << (acceleratorCount > 0 ? "true" : "false") << "}";
     return env->NewStringUTF(json.str().c_str());
 }
