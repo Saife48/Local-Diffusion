@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pixel-v2-experimental-apk-${{ github.ref }}
+  group: ${{ github.ref == 'refs/heads/pixel-mali-g710-experimental' && 'pixel-mali-tpu-probe-apk' || 'pixel-v2-experimental-apk' }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
