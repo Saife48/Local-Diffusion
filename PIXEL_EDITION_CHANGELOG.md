@@ -150,3 +150,12 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - The worker ceiling now follows the CPUs currently allowed to the app when procfs is readable; the legacy native estimate remains diagnostic-only because Android topology visibility can make that estimate incomplete.
 - No CPU affinity, clocks, voltage, governors, kernel parameters or system scheduling policy are changed.
 - Device-side confirmation and performance benchmarking remain pending.
+
+
+## 2026-12-29 — V2 live preview and Vulkan upscaler routing
+
+- Added an optional Native V2 live sampling preview. The app requests a lightweight intermediate latent projection every four sampling steps and copies borrowed native preview tensors before returning from the progress callback.
+- Added a Pixel Edition setting to disable live previews when their extra callback, memory and rendering overhead is unwanted. Legacy backends continue to show progress only.
+- Connected the standalone upscaler page to the selected Native V2 CPU/Vulkan backend when the experimental engine is selected. The Legacy CPU route remains available when a legacy backend is selected.
+- V2 upscaling now uses the upscaler model's actual native scale and a conservative 128-pixel tile size; the previous UI hardcoded 4× regardless of model metadata.
+- This is an integration checkpoint, not a speed or quality claim. Pixel-side Vulkan compatibility, thermal behavior, actual upscale time and output quality still need testing.

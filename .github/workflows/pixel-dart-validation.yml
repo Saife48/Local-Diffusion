@@ -45,6 +45,9 @@ jobs:
           lib/native_engine_v2_mappings.dart
           lib/native_engine_v2_platform.dart
           lib/stable_diffusion_processor.dart
+          lib/stable_diffusion_service.dart
+          lib/upscaler_processor.dart
+          lib/upscaler_page.dart
           lib/img2img_processor.dart
           lib/main.dart
           test/pixel_native_memory_policy_test.dart
@@ -53,7 +56,7 @@ jobs:
           test/pixel_cpu_topology_test.dart
 
       - name: Show formatter changes for review
-        run: git diff --unified=3 -- lib/pixel_edition_preferences.dart lib/pixel_cpu_topology.dart test/pixel_cpu_topology_test.dart lib/pixel_settings_page.dart lib/stable_diffusion_processor.dart lib/img2img_processor.dart
+        run: git diff --unified=3 -- lib/pixel_edition_preferences.dart lib/pixel_cpu_topology.dart test/pixel_cpu_topology_test.dart lib/pixel_settings_page.dart lib/stable_diffusion_processor.dart lib/stable_diffusion_service.dart lib/upscaler_processor.dart lib/upscaler_page.dart lib/main.dart lib/img2img_processor.dart
 
       - name: Analyze isolated memory policy and tests
         run: >-
@@ -61,6 +64,13 @@ jobs:
           --no-fatal-warnings
           --no-fatal-infos
           lib/pixel_cpu_topology.dart
+          lib/pixel_edition_preferences.dart
+          lib/pixel_settings_page.dart
+          lib/main.dart
+          lib/stable_diffusion_processor.dart
+          lib/stable_diffusion_service.dart
+          lib/upscaler_processor.dart
+          lib/upscaler_page.dart
           lib/pixel_native_memory_policy.dart
           lib/native_engine_v2_memory_profile.dart
           lib/native_engine_v2_bindings.dart

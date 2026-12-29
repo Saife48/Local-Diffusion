@@ -158,7 +158,7 @@ jobs:
             fi
 
             "$LLVM_BIN/llvm-nm" -D --defined-only "$DIST_DIR/lib/libstable-diffusion-$BACKEND.so" > "$DIST_DIR/exported-symbols.txt"
-            for symbol in sd_ctx_create sd_ctx_preload_models sd_generate_image sd_result_get_image sd_tensor_data sd_list_devices sd_device_memory sd_get_system_info sd_get_num_physical_cores sd_commit; do
+            for symbol in sd_ctx_create sd_ctx_preload_models sd_generate_image sd_result_get_image sd_tensor_data sd_list_devices sd_device_memory sd_get_system_info sd_get_num_physical_cores sd_upscaler_create sd_upscaler_free sd_upscaler_get_scale sd_upscale sd_commit; do
               if ! grep -Eq "[[:space:]]$symbol$" "$DIST_DIR/exported-symbols.txt"; then
                 echo "::error::Missing expected C API symbol: $symbol"
                 exit 1

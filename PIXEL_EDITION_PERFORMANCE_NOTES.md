@@ -94,3 +94,10 @@ The isolated V2 Dart adapter now contains a separate upscaler context using the 
 The settings page previously used the legacy native `get_num_physical_cores()` result as its primary limit, clamped by the Dart runtime count. The app now prefers the current process CPU mask from `/proc/self/status` (`Cpus_allowed_list`), then the sysfs online-CPU list, then the runtime and native fallbacks. This distinguishes CPUs allowed to the app from a native physical-core estimate. The settings page displays the diagnostics separately. The mask is read-only; no affinity or kernel settings are changed.
 
 This corrects worker-count reporting only. It is not a performance claim. CPU worker-count choices still require same-model, same-settings on-device benchmarks, and CPU worker count does not directly indicate Mali GPU utilization.
+
+
+## 2026-12-29 — Live preview and upscaler backend integration
+
+Native V2 exposes intermediate denoised preview frames through its synchronous generation-progress callback. The experimental adapter now requests the `proj` preview mode every four sampling steps and copies the borrowed U8 preview tensor inside the callback before forwarding it to Flutter. Projection previews are approximate intermediates, not the final VAE-decoded image; unsupported model families may provide progress without a frame. The setting is optional and enabled by default. Legacy engines still expose step progress only.
+
+The previous standalone upscaler isolate unconditionally called `FFIBindings.initializeBindings('CPU')`, so the page never used Vulkan. The experimental page now routes to the selected V2 backend, retaining Legacy CPU as the legacy-app path. The V2 API loads the model's actual scale and applies 128-pixel tiling by default. The native API supports ESRGAN RGB `.pth` models, but the actual model must still be recognized by the engine. No improvement in speed or perceptual quality is claimed until measured on-device with a known model and identical inputs.
