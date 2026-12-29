@@ -170,14 +170,13 @@ jobs:
             for LIBRARY in "$DIST_DIR"/lib/*.so; do
               DYNAMIC_TAGS="$(readelf -d "$LIBRARY")"
               grep -F 'Library runpath: [$ORIGIN]' <<<"$DYNAMIC_TAGS" >/dev/null
-              grep -F '(HASH)' <<<"$DYNAMIC_TAGS" >/dev/null || {
-                echo "::error::Missing DT_HASH in ${LIBRARY}"
+              # Android's dynamic linker accepts either SysV DT_HASH or
+              # GNU DT_GNU_HASH. Requiring both rejects valid Android DSOs.
+              if ! grep -Eq '\\((HASH|GNU_HASH)\\).*0x0*[1-9a-fA-F][0-9a-fA-F]*' <<<"$DYNAMIC_TAGS"; then
+                echo "::error::No non-zero DT_HASH or DT_GNU_HASH table in ${LIBRARY}"
+                readelf -d "$LIBRARY"
                 exit 1
-              }
-              grep -F '(GNU_HASH)' <<<"$DYNAMIC_TAGS" >/dev/null || {
-                echo "::error::Missing DT_GNU_HASH in ${LIBRARY}"
-                exit 1
-              }
+              fi
             done
 
             cat > "$DIST_DIR/BUILD-INFO.txt" <<EOF
@@ -192,7 +191,7 @@ jobs:
           C API: opaque-options / tensor-results API
           Device diagnostics: sd_get_system_info and sd_device_memory
           Unique ELF SONAME: $V2_SONAME (keeps legacy libstable-diffusion.so isolated)
-          Android linker compatibility: both DT_HASH and DT_GNU_HASH are required and verified for every packaged V2 shared library.
+          Android linker compatibility: every packaged V2 shared library is verified to contain at least one non-zero DT_HASH or DT_GNU_HASH table.
           CPU variants: GGML runtime-dispatched CPU backends
           KleidiAI: enabled
           Backend preference: first available Vulkan device, then CPU

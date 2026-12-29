@@ -223,30 +223,34 @@ jobs:
           unzip -t "$APK_PATH" >/dev/null
           APK_ENTRIES="$(unzip -Z1 "$APK_PATH")"
           grep -Fq 'lib/arm64-v8a/libpixel-stable-diffusion-v2-vulkan.so' <<<"$APK_ENTRIES"
-          grep -Fq 'lib/arm64-v8a/libggml.so' <<<"$APK_ENTRIES" || {
-            echo "::error::The V2 APK is missing libggml.so."
-            exit 1
-          }
-
-          # Inspect the exact bytes extracted from the APK, not only the build
-          # artifact. Bionic requires a usable ELF hash table for every loaded DSO.
+          # Inspect every V2 shared library as extracted from the final APK.
+          # Android's linker accepts either a valid SysV or GNU hash table.
           ELF_CHECK_DIR="$RUNNER_TEMP/v2-elf-check"
           mkdir -p "$ELF_CHECK_DIR"
-          for LIBRARY_NAME in libpixel-stable-diffusion-v2-vulkan.so libggml.so; do
-            unzip -p "$APK_PATH" "lib/arm64-v8a/$LIBRARY_NAME" > "$ELF_CHECK_DIR/$LIBRARY_NAME"
+          shopt -s nullglob
+          V2_LIBRARIES=(android/app/src/main/v2-jniLibs/arm64-v8a/*.so)
+          if (( ${#V2_LIBRARIES[@]} == 0 )); then
+            echo "::error::No staged V2 shared libraries were found."
+            exit 1
+          fi
+          for SOURCE_LIBRARY in "${V2_LIBRARIES[@]}"; do
+            LIBRARY_NAME="$(basename "$SOURCE_LIBRARY")"
+            APK_LIBRARY_PATH="lib/arm64-v8a/$LIBRARY_NAME"
+            grep -Fq "$APK_LIBRARY_PATH" <<<"$APK_ENTRIES" || {
+              echo "::error::The V2 APK is missing $LIBRARY_NAME."
+              exit 1
+            }
+            unzip -p "$APK_PATH" "$APK_LIBRARY_PATH" > "$ELF_CHECK_DIR/$LIBRARY_NAME"
             if [[ ! -s "$ELF_CHECK_DIR/$LIBRARY_NAME" ]]; then
               echo "::error::Could not extract $LIBRARY_NAME from the APK."
               exit 1
             fi
             DYNAMIC_TAGS="$(readelf -d "$ELF_CHECK_DIR/$LIBRARY_NAME")"
-            grep -F '(HASH)' <<<"$DYNAMIC_TAGS" >/dev/null || {
-              echo "::error::$LIBRARY_NAME is missing DT_HASH in the packaged APK."
+            if ! grep -Eq '\\((HASH|GNU_HASH)\\).*0x0*[1-9a-fA-F][0-9a-fA-F]*' <<<"$DYNAMIC_TAGS"; then
+              echo "::error::$LIBRARY_NAME has no non-zero DT_HASH or DT_GNU_HASH in the packaged APK."
+              readelf -d "$ELF_CHECK_DIR/$LIBRARY_NAME"
               exit 1
-            }
-            grep -F '(GNU_HASH)' <<<"$DYNAMIC_TAGS" >/dev/null || {
-              echo "::error::$LIBRARY_NAME is missing DT_GNU_HASH in the packaged APK."
-              exit 1
-            }
+            fi
           done
           # Keep original backends for legacy and editing modes.
           for LEGACY_LIBRARY in libstable-diffusion.so libstable-diffusion_vulkan.so libstable-diffusion_opencl.so; do
