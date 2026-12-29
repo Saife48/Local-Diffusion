@@ -1,6 +1,16 @@
 name: Pixel Edition Android APK
 
 on:
+  push:
+    branches:
+      - pixel-edition
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'scripts/build_mega_android_sdk.sh'
+      - '.github/workflows/pixel-edition-build.yml'
   workflow_dispatch:
 
 permissions:
