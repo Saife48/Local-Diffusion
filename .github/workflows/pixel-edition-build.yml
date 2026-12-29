@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - pixel-v2-experimental
-      - pixel-mali-g710-experimental
     paths:
       - 'lib/**'
       - 'android/**'
@@ -19,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.ref == 'refs/heads/pixel-mali-g710-experimental' && 'pixel-mali-tpu-probe-apk' || 'pixel-v2-experimental-apk' }}-${{ github.ref }}
+  group: pixel-v2-experimental-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
