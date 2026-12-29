@@ -76,3 +76,11 @@ No speedup or resolution claim is allowed without repeatable on-device measureme
 - Branch created from `pixel-v2-experimental`.
 - No Mali kernel modifications or performance claims have been made yet.
 - First deliverable: capability-probe build and a reproducible baseline report before experimental kernel changes.
+
+## Tensor G2 NNAPI workload results (2026-12-29)
+
+V1.5.6 on-device FP16 suite results: residual ADD, SiLU (LOGISTIC+MUL), BATCH_MATMUL and a small scaled dot-product attention graph all passed support, compilation and eight executions on `google-edgetpu`. The composite GroupNorm graph did not pass: MEAN, SUB and a 3-D MUL configuration were marked unsupported, while later elementwise/RSQRT operations were individually reported supported. The benchmark CPU baseline is `nnapi-reference`, not the app's optimized CPU engine.
+
+For small tensors, the CPU reference was faster on residual ADD (0.061 ms vs 1.014 ms), SiLU (0.337 ms vs 0.739 ms), BATCH_MATMUL (0.049 ms vs 0.419 ms), and attention (0.090 ms vs 0.449 ms). These are small-graph timings and cannot be extrapolated to larger networks. Earlier Conv2D probes showed the accelerator faster on the tested INT8 and FP16 convolution shapes. Some output hashes differed although FP16-decoded numerical error was zero; V1.5.7 now reports bitwise and numerical equality independently.
+
+V1.5.7 adds larger UNet-like tensors and isolated GroupNorm primitive variants to determine scaling and whether unsupported MEAN/SUB operations are fundamentally unsupported or rejected because of graph shape/broadcast constraints. No end-to-end performance claim or integration decision is made until these tests and a representative complete denoiser block are benchmarked.

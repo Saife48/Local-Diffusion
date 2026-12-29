@@ -293,7 +293,7 @@ class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsC
             ),
             const SizedBox(height: 6),
             const Text(
-              'Tests residual addition, SiLU, group normalization, batched matrix multiplication and scaled dot-product attention. Each graph is compiled for the TPU alone and separately for the NNAPI CPU reference. Unsupported operations are listed individually; CPU fallback is not counted as TPU execution.',
+              'Tests small and larger UNet-like residual/SiLU tensors, medium and large matrix multiplication/attention, plus isolated GroupNorm primitives (MEAN, SUB, MUL and RSQRT with rank and broadcast variants). Each graph is compiled for the TPU alone and separately for the NNAPI CPU reference. Bitwise and numerical output equality are reported separately.',
               style: TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 8),

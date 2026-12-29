@@ -1,3 +1,11 @@
+## V1.5.7 — Tensor G2 workload scaling and GroupNorm isolation (2026-12-29)
+
+- Expanded the NNAPI diffusion-block suite with larger Stable Diffusion 1.x-like residual/SiLU feature tensors (1×64×64×320), medium/large batched matrix multiplications, and medium/large scaled dot-product attention graphs.
+- Added isolated GroupNorm primitive probes: rank-3/rank-4 MEAN reductions, rank-4 same-shape and broadcast SUB/MUL, and RSQRT. This distinguishes reduction support from shape/broadcast limitations in the composite GroupNorm graph.
+- Improved numerical comparison: reports bitwise hash equality separately from numerical equality after FP16 decoding, finite comparison count, and differing FP16 bit patterns. This clarifies earlier reports where hashes differed despite zero numerical error.
+- All TPU and CPU-reference tests remain separately compiled to one explicit NNAPI device; unsupported complete graphs are not partially executed or counted as TPU success.
+- On-device results are pending. Larger synthetic workloads are scaling probes, not proof of end-to-end diffusion speed.
+
 ## V1.5.6 — Tensor G2 diffusion-block probe (2026-12-29)
 
 - Added a second native NNAPI suite to the independent `pixel-mali-g710-experimental` app; stable V1.4.x and V2 Experimental remain untouched.
