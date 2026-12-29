@@ -102,9 +102,9 @@ class PixelHardwareSnapshot {
           nnapi['$prefix feature level code'] =
               device['featureLevelCode']?.toString() ?? 'unavailable';
           nnapi['$prefix query status'] =
-              'device=\${device['deviceStatus']}, type=\${device['typeStatus']}, '
-              'name=\${device['nameStatus']}, version=\${device['versionStatus']}, '
-              'feature=\${device['featureLevelStatus']}';
+              'device=${device['deviceStatus']}, type=${device['typeStatus']}, '
+              'name=${device['nameStatus']}, version=${device['versionStatus']}, '
+              'feature=${device['featureLevelStatus']}';
         }
         if (devices.isEmpty) {
           nnapi['Result'] =
