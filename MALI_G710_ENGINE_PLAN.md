@@ -17,6 +17,23 @@ The upstream stable-diffusion.cpp commit currently pinned by Pixel Edition is `4
 - Read actual Vulkan physical-device properties and enabled features from the Pixel before selecting shader variants or tuning workgroups.
 - Do not assume OpenCL is exposed by the Pixel Android driver simply because the GPU family has an OpenCL-capable specification.
 
+## Tensor G2 NNAPI / TPU investigation
+
+A Pixel 7 Pro diagnostic report captured on 2026-12-29 shows two NNAPI devices:
+- `google-edgetpu`, type `ACCELERATOR`, driver `2.0`, feature-level code `1000008` (NNAPI Feature Level 8).
+- `nnapi-reference`, type `CPU`.
+
+All device, type, name, version and feature-level getter statuses were zero. This confirms the Pixel's Android 16 build exposes the Tensor G2's dedicated ML accelerator through the NNAPI NDK. It does not establish operation coverage, numerical compatibility or useful inference speed.
+
+Next gates:
+1. Query support for representative convolution workloads directly on `google-edgetpu`.
+2. Compile explicitly for that accelerator alone, excluding `nnapi-reference`, so execution cannot be credited to CPU fallback.
+3. Measure INT8-signed and FP16 Conv2D inference against the NNAPI CPU reference, with output checksums and compile/execute status.
+4. Only after these microtests, investigate a representative diffusion block containing convolution, normalization, activation, residual and attention operations. A convolution-only success is not sufficient to claim full denoiser compatibility.
+5. Benchmark any practical hybrid path against existing CPU and Mali Vulkan routes before integrating it into generation.
+
+Android's NNAPI NDK API is deprecated from Android 15, although the NNAPI HAL interface remains supported. Treat this as an experimentally verified legacy route on this exact device/build, not as a guaranteed long-term Android API.
+
 ## Engineering phases
 
 ### 1. Capability and stability probe

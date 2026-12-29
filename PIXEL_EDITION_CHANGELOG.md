@@ -1,3 +1,11 @@
+## V1.5.5 Mali TPU probe (2026-12-29)
+
+- Added a separate `pixel-mali-g710-experimental` diagnostic app package, `com.saife48.localdiffusion.pixelized.mali`, with its own native NNAPI probe. It installs independently and does not replace stable V1.4.x or V2 Experimental.
+- Device report from a Pixel 7 Pro / Tensor G2 confirms Android exposes `google-edgetpu` as an NNAPI `ACCELERATOR` (driver 2.0, feature-level code 1000008 / NNAPI Feature Level 8). The separate `nnapi-reference` device is the CPU reference.
+- Added a manual on-device INT8-signed and FP16 Conv2D test. It checks operation support, compiles explicitly for one NNAPI device at a time, and records execution latency/output checksums. The TPU test excludes the CPU reference to prevent a CPU fallback from being counted as TPU execution.
+- Benchmark APK build and on-device timings are pending. Device enumeration is evidence that the TPU is exposed to apps, not proof that Stable Diffusion operations are supported or accelerated.
+- Mali devfreq, thermal-zone, memory PSI and zRAM reads were unavailable to the app under the current Android permission context; no root/system settings are modified.
+
 ## V1.5.0 Experimental (2026-12-28)
 
 - Added the separate `pixel-v2-experimental` app package so it can coexist with stable V1.4.0; stable branch and package identity remain unchanged.

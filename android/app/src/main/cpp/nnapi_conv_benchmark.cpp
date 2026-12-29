@@ -64,7 +64,7 @@ int AddOperand(ANeuralNetworksModel* model,
 
 struct ConvGraph {
     ANeuralNetworksModel* model = nullptr;
-    std::vector<uint8_t> quantizedFilter;
+    std::vector<int8_t> quantizedFilter;
     std::vector<int32_t> quantizedBias;
     std::vector<uint16_t> float16Filter;
     std::vector<uint16_t> float16Bias;
@@ -85,7 +85,7 @@ bool BuildConvGraph(bool useFloat16, ConvGraph* graph, int* failedStatus) {
 
     const int32_t tensorType = useFloat16
         ? ANEURALNETWORKS_TENSOR_FLOAT16
-        : ANEURALNETWORKS_TENSOR_QUANT8_ASYMM;
+        : ANEURALNETWORKS_TENSOR_QUANT8_ASYMM_SIGNED;
     const float inputScale = 0.02f;
     const float filterScale = 0.02f;
     const float outputScale = 0.05f;
@@ -104,14 +104,14 @@ bool BuildConvGraph(bool useFloat16, ConvGraph* graph, int* failedStatus) {
     *failedStatus = AddOperand(
         graph->model, tensorType, inputDims,
         useFloat16 ? 0.0f : inputScale,
-        useFloat16 ? 0 : 128);
+        useFloat16 ? 0 : 0);
     if (*failedStatus != ANEURALNETWORKS_NO_ERROR) return false;
 
     // Operand 1: constant filter tensor.
     *failedStatus = AddOperand(
         graph->model, tensorType, filterDims,
         useFloat16 ? 0.0f : filterScale,
-        useFloat16 ? 0 : 128);
+        useFloat16 ? 0 : 0);
     if (*failedStatus != ANEURALNETWORKS_NO_ERROR) return false;
 
     // Operand 2: constant bias tensor.
@@ -135,11 +135,11 @@ bool BuildConvGraph(bool useFloat16, ConvGraph* graph, int* failedStatus) {
             inputScale * filterScale, 0);
         if (*failedStatus != ANEURALNETWORKS_NO_ERROR) return false;
         graph->quantizedFilter.assign(
-            kOutputChannels * kKernel * kKernel * kInputChannels, 129);
+            kOutputChannels * kKernel * kKernel * kInputChannels, 1);
         graph->quantizedBias.assign(kOutputChannels, 0);
         *failedStatus = ANeuralNetworksModel_setOperandValue(
             graph->model, 1, graph->quantizedFilter.data(),
-            graph->quantizedFilter.size() * sizeof(uint8_t));
+            graph->quantizedFilter.size() * sizeof(int8_t));
         if (*failedStatus != ANEURALNETWORKS_NO_ERROR) return false;
         *failedStatus = ANeuralNetworksModel_setOperandValue(
             graph->model, 2, graph->quantizedBias.data(),
@@ -162,7 +162,7 @@ bool BuildConvGraph(bool useFloat16, ConvGraph* graph, int* failedStatus) {
     *failedStatus = AddOperand(
         graph->model, tensorType, outputDims,
         useFloat16 ? 0.0f : outputScale,
-        useFloat16 ? 0 : 128);
+        useFloat16 ? 0 : 0);
     if (*failedStatus != ANEURALNETWORKS_NO_ERROR) return false;
 
     const uint32_t inputs[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
@@ -253,8 +253,8 @@ DeviceResult RunOnDevice(ConvGraph* graph,
         return result;
     }
 
-    std::vector<uint8_t> input8;
-    std::vector<uint8_t> output8;
+    std::vector<int8_t> input8;
+    std::vector<int8_t> output8;
     std::vector<uint16_t> input16;
     std::vector<uint16_t> output16;
     const void* inputData = nullptr;
@@ -269,12 +269,12 @@ DeviceResult RunOnDevice(ConvGraph* graph,
         inputBytes = input16.size() * sizeof(uint16_t);
         outputBytes = output16.size() * sizeof(uint16_t);
     } else {
-        input8.assign(kBatch * kInputHeight * kInputWidth * kInputChannels, 178);
+        input8.assign(kBatch * kInputHeight * kInputWidth * kInputChannels, 50);
         output8.assign(kBatch * kOutputHeight * kOutputWidth * kOutputChannels, 0);
         inputData = input8.data();
         outputData = output8.data();
-        inputBytes = input8.size() * sizeof(uint8_t);
-        outputBytes = output8.size() * sizeof(uint8_t);
+        inputBytes = input8.size() * sizeof(int8_t);
+        outputBytes = output8.size() * sizeof(int8_t);
     }
 
     ANeuralNetworksExecution* reusableExecution = nullptr;
@@ -368,7 +368,7 @@ DeviceResult RunOnDevice(ConvGraph* graph,
             result.outputHash = HashString(HashBytes(
                 output16.data(), outputBytes));
         } else {
-            for (uint8_t value : output8) if (value != 0) ++result.nonZeroOutputs;
+            for (int8_t value : output8) if (value != 0) ++result.nonZeroOutputs;
             result.outputHash = HashString(HashBytes(
                 output8.data(), outputBytes));
         }
@@ -454,7 +454,7 @@ Java_com_example_local_1diffusion_MainActivity_nativeBenchmarkNnapiConv2d(
         if (testIndex != 0) json << ",";
         const bool useFloat16 = useFloat16Types[testIndex];
         json << "{\"workload\":\"64x64 NHWC Conv2D, 3x3, 16 input channels, 32 output channels\""
-             << ",\"precision\":\"" << (useFloat16 ? "FLOAT16" : "INT8_ASYMM") << "\"";
+             << ",\"precision\":\"" << (useFloat16 ? "FLOAT16" : "INT8_SIGNED") << "\"";
 
         ConvGraph graph;
         int buildStatus = ANEURALNETWORKS_NO_ERROR;
