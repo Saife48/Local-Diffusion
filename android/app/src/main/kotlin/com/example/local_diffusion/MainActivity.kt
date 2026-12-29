@@ -14,6 +14,14 @@ class MainActivity: FlutterActivity() {
     private val megaBackupChannel = "local_diffusion/mega_backup"
     private val platformInfoChannel = "local_diffusion/platform_info"
 
+    private external fun nativeEnumerateNnapiDevices(): String
+
+    companion object {
+        init {
+            System.loadLibrary("nnapi_probe")
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -21,6 +29,17 @@ class MainActivity: FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "androidApiLevel" -> result.success(Build.VERSION.SDK_INT)
+                    "nnapiDevices" -> {
+                        try {
+                            result.success(nativeEnumerateNnapiDevices())
+                        } catch (error: Throwable) {
+                            result.error(
+                                "NNAPI_PROBE_FAILED",
+                                error.message ?: error.javaClass.simpleName,
+                                null
+                            )
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
