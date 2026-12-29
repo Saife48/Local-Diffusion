@@ -91,6 +91,10 @@ class PixelHardwareSnapshot {
           'Enumeration status': probe['enumerationStatus']?.toString() ?? 'unknown',
           'Runtime available': probe['available']?.toString() ?? 'unknown',
           'Device count': probe['deviceCount']?.toString() ?? 'unknown',
+          'Dedicated ML accelerator exposed':
+              probe['dedicatedAcceleratorExposed']?.toString() ?? 'unknown',
+          'Dedicated ML accelerator count':
+              probe['dedicatedAcceleratorCount']?.toString() ?? 'unknown',
         };
         for (var i = 0; i < devices.length; i++) {
           final device = devices[i] as Map<String, dynamic>;
