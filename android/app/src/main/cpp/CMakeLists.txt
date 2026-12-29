@@ -12,4 +12,4 @@ endif()
 
 target_compile_features(nnapi_probe PRIVATE cxx_std_17)
 target_compile_options(nnapi_probe PRIVATE -Wall -Wextra -Werror=return-type)
-target_link_libraries(nnapi_probe PRIVATE \${android_neuralnetworks_lib} \${android_log_lib})
+target_link_libraries(nnapi_probe PRIVATE ${android_neuralnetworks_lib} ${android_log_lib})
