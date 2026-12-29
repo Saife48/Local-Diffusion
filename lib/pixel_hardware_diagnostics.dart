@@ -143,6 +143,8 @@ class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsC
   late Future<PixelHardwareSnapshot> _future;
   bool _benchmarkRunning = false;
   String? _benchmarkReport;
+  bool _blockSuiteRunning = false;
+  String? _blockSuiteReport;
   @override
   void initState() { super.initState(); _future = PixelHardwareSnapshot.collect(); }
   void _refresh() => setState(() => _future = PixelHardwareSnapshot.collect());
@@ -167,6 +169,31 @@ class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsC
       setState(() => _benchmarkReport = 'Benchmark failed: $error');
     } finally {
       if (mounted) setState(() => _benchmarkRunning = false);
+    }
+  }
+
+  Future<void> _runDiffusionBlockSuite() async {
+    if (_blockSuiteRunning) return;
+    setState(() {
+      _blockSuiteRunning = true;
+      _blockSuiteReport = null;
+    });
+    try {
+      final raw = await _platformInfoChannel.invokeMethod<String>(
+        'nnapiDiffusionBlockSuite',
+      );
+      final decoded = raw == null
+          ? <String, dynamic>{'error': 'No benchmark response'}
+          : jsonDecode(raw);
+      if (!mounted) return;
+      setState(() {
+        _blockSuiteReport = const JsonEncoder.withIndent('  ').convert(decoded);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _blockSuiteReport = 'Diffusion-block suite failed: $error');
+    } finally {
+      if (mounted) setState(() => _blockSuiteRunning = false);
     }
   }
 
@@ -256,6 +283,47 @@ class _PixelHardwareDiagnosticsCardState extends State<PixelHardwareDiagnosticsC
               const SizedBox(height: 4),
               SelectableText(
                 _benchmarkReport!,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+              ),
+            ],
+            const Divider(height: 24),
+            const Text(
+              'Diffusion-block compatibility suite (FP16)',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Tests residual addition, SiLU, group normalization, batched matrix multiplication and scaled dot-product attention. Each graph is compiled for the TPU alone and separately for the NNAPI CPU reference. Unsupported operations are listed individually; CPU fallback is not counted as TPU execution.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: _blockSuiteRunning ? null : _runDiffusionBlockSuite,
+                icon: _blockSuiteRunning
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.account_tree_outlined),
+                label: Text(
+                  _blockSuiteRunning
+                      ? 'Running diffusion-block suite…'
+                      : 'Run diffusion-block suite',
+                ),
+              ),
+            ),
+            if (_blockSuiteReport != null) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Diffusion-block report',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              SelectableText(
+                _blockSuiteReport!,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
               ),
             ],

@@ -1,3 +1,11 @@
+## V1.5.6 — Tensor G2 diffusion-block probe (2026-12-29)
+
+- Added a second native NNAPI suite to the independent `pixel-mali-g710-experimental` app; stable V1.4.x and V2 Experimental remain untouched.
+- Added explicitly selected FP16 graph tests for residual addition, SiLU (LOGISTIC + MUL), grouped normalization (MEAN/SUB/MUL/RSQRT + affine), batched matrix multiplication and scaled dot-product self-attention (BATCH_MATMUL + SOFTMAX + BATCH_MATMUL).
+- The suite queries support per operation, then compiles each complete graph for `google-edgetpu` alone and separately for `nnapi-reference`. It does not allow CPU fallback to count as TPU execution.
+- Reports per-operation support flags, compile/execute statuses, timings, finite/nonzero output counts, output hashes and TPU-versus-CPU numerical error where both runs succeed.
+- These are representative FP16 micrographs, not a full Stable Diffusion UNet. On-device results are pending; no diffusion compatibility or speed claim is made yet.
+
 ## V1.5.5 Mali TPU probe (2026-12-29)
 
 - Added a separate `pixel-mali-g710-experimental` diagnostic app package, `com.saife48.localdiffusion.pixelized.mali`, with its own native NNAPI probe. It installs independently and does not replace stable V1.4.x or V2 Experimental.

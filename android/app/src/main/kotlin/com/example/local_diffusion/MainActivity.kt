@@ -17,6 +17,7 @@ class MainActivity: FlutterActivity() {
 
     private external fun nativeEnumerateNnapiDevices(): String
     private external fun nativeBenchmarkNnapiConv2d(): String
+    private external fun nativeBenchmarkNnapiDiffusionBlocks(): String
     private val nnapiBenchmarkExecutor = Executors.newSingleThreadExecutor()
 
     companion object {
@@ -52,6 +53,22 @@ class MainActivity: FlutterActivity() {
                                 runOnUiThread {
                                     result.error(
                                         "NNAPI_BENCHMARK_FAILED",
+                                        error.message ?: error.javaClass.simpleName,
+                                        null
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "nnapiDiffusionBlockSuite" -> {
+                        nnapiBenchmarkExecutor.execute {
+                            try {
+                                val report = nativeBenchmarkNnapiDiffusionBlocks()
+                                runOnUiThread { result.success(report) }
+                            } catch (error: Throwable) {
+                                runOnUiThread {
+                                    result.error(
+                                        "NNAPI_BLOCK_SUITE_FAILED",
                                         error.message ?: error.javaClass.simpleName,
                                         null
                                     )
