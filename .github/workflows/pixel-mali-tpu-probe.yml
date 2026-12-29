@@ -1,0 +1,217 @@
+name: Pixel Edition Mali TPU Probe APK
+
+on:
+  push:
+    branches:
+      - pixel-mali-g710-experimental
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'scripts/build_mega_android_sdk.sh'
+      - '.github/workflows/pixel-mali-tpu-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixel-mali-tpu-probe-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android-arm64:
+    name: Build isolated Mali TPU probe APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Verify persistent release signing secrets
+        env:
+          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
+          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
+          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
+          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in PIXEL_EDITION_KEYSTORE_BASE64 PIXEL_EDITION_STORE_PASSWORD PIXEL_EDITION_KEY_ALIAS PIXEL_EDITION_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then missing+=("${$name}"); fi
+          done
+          if (( ${\${#missing[@]}} > 0 )); then
+            echo "::error::Missing persistent signing secrets: ${\${missing[*]}}"
+            exit 1
+          fi
+          echo "Persistent app signing credentials are present."
+
+      - name: Restore pinned MEGA Android SDK
+        id: mega-cache
+        uses: actions/cache@v4
+        with:
+          path: android/app/src/main/mega-sdk
+          key: mega-sdk-v10.23.0-arm64-ndk27.1.12297006-v2
+
+      - name: Set up Java for MEGA SDK
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install MEGA native build tools
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential make autoconf autoconf-archive automake libtool libtool-bin pkg-config swig wget curl unzip zip
+
+      - name: Set up Android SDK and NDK for MEGA
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.1.12297006 cmake;3.31.1"
+
+      - name: Build official MEGA SDK for ARM64
+        if: steps.mega-cache.outputs.cache-hit != 'true'
+        env:
+          MEGA_SDK_DIR: ${{ runner.temp }}/mega-sdk-v10.23.0
+          VCPKG_ROOT: ${{ runner.temp }}/vcpkg
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          export ANDROID_SDK_ROOT="${ANDROID_HOME}"
+          export NDK_ROOT="${ANDROID_HOME}/ndk/27.1.12297006"
+          export ANDROID_NDK_HOME="${NDK_ROOT}"
+          bash scripts/build_mega_android_sdk.sh
+
+      - name: Stage MEGA SDK license notice
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets/licenses
+          if [[ -f android/app/src/main/mega-sdk/MEGA-SDK-LICENSE.txt ]]; then
+            cp android/app/src/main/mega-sdk/MEGA-SDK-LICENSE.txt android/app/src/main/assets/licenses/MEGA-SDK-LICENSE.txt
+          fi
+
+      - name: Set up Java for Android packaging
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK, NDK and CMake
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.1.12297006 cmake;3.31.1"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      - name: Show toolchain versions
+        run: |
+          flutter --version
+          java --version
+          cmake --version
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Build signed ARM64 diagnostic APK
+        env:
+          MEGA_APP_KEY: ${{ secrets.MEGA_APP_KEY }}
+          PIXEL_EDITION_KEYSTORE_BASE64: ${{ secrets.PIXEL_EDITION_KEYSTORE_BASE64 }}
+          PIXEL_EDITION_STORE_PASSWORD: ${{ secrets.PIXEL_EDITION_STORE_PASSWORD }}
+          PIXEL_EDITION_KEY_ALIAS: ${{ secrets.PIXEL_EDITION_KEY_ALIAS }}
+          PIXEL_EDITION_KEY_PASSWORD: ${{ secrets.PIXEL_EDITION_KEY_PASSWORD }}
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Package and verify diagnostic APK
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
+          APP_VERSION="${\${VERSION_LINE%%+*}}"
+          APP_VERSION_LABEL="V${\${APP_VERSION}}"
+          ARTIFACT_STEM="Local-Diffusion-Pixel-Edition-Mali-TPU-Probe-${\${APP_VERSION_LABEL}}-arm64"
+          APK_PATH="dist/${\${ARTIFACT_STEM}}.apk"
+
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "${\${APK_PATH}}"
+          unzip -t "${\${APK_PATH}}" >/dev/null
+          APK_ENTRIES="$(unzip -Z1 "${\${APK_PATH}}")"
+
+          for REQUIRED_LIBRARY in \
+            lib/arm64-v8a/libnnapi_probe.so \
+            lib/arm64-v8a/libstable-diffusion.so \
+            lib/arm64-v8a/libstable-diffusion_vulkan.so \
+            lib/arm64-v8a/libstable-diffusion_opencl.so \
+            lib/arm64-v8a/libmega.so; do
+            if ! grep -Fqx "${\${REQUIRED_LIBRARY}}" <<<"${\${APK_ENTRIES}}"; then
+              echo "::error::Required native library is missing: ${\${REQUIRED_LIBRARY}}"
+              exit 1
+            fi
+          done
+
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS="$(find "${\${ANDROID_SDK}}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="${\${BUILD_TOOLS}}/aapt"
+          APKSIGNER="${\${BUILD_TOOLS}}/apksigner"
+          if [[ ! -x "${\${AAPT}}" || ! -x "${\${APKSIGNER}}" ]]; then
+            echo "::error::Android aapt/apksigner tools were not found."
+            exit 1
+          fi
+
+          PACKAGE_ID="$("${\${AAPT}}" dump badging "${\${APK_PATH}}" | grep -m1 "^package: name=" | cut -d "'" -f 2)"
+          EXPECTED_PACKAGE_ID="com.saife48.localdiffusion.pixelized.mali"
+          if [[ "${\${PACKAGE_ID}}" != "${\${EXPECTED_PACKAGE_ID}}" ]]; then
+            echo "::error::Unexpected package ID: ${\${PACKAGE_ID}} (expected ${\${EXPECTED_PACKAGE_ID}})"
+            exit 1
+          fi
+
+          PROBE_LIBRARY="${\${RUNNER_TEMP}}/libnnapi_probe.so"
+          unzip -p "${\${APK_PATH}}" lib/arm64-v8a/libnnapi_probe.so > "${\${PROBE_LIBRARY}}"
+          readelf -h "${\${PROBE_LIBRARY}}" | grep -q AArch64
+          if ! grep -Eq '\((HASH|GNU_HASH)\).*0x0*[1-9a-fA-F][0-9a-fA-F]*' < <(readelf -d "${\${PROBE_LIBRARY}}"); then
+            echo "::error::NNAPI probe library has no valid dynamic hash table."
+            readelf -d "${\${PROBE_LIBRARY}}"
+            exit 1
+          fi
+
+          "${\${APKSIGNER}}" verify "${\${APK_PATH}}"
+          echo "Verified package ID: ${\${PACKAGE_ID}}"
+          (cd dist && sha256sum "${\${ARTIFACT_STEM}}.apk" > "${\${ARTIFACT_STEM}}.apk.sha256")
+
+          cat > dist/INSTALL.txt <<EOF
+          Local Diffusion Pixel Edition - Mali TPU Probe
+          Version: ${\${APP_VERSION_LABEL}}
+          Architecture: Android ARM64
+          Package ID: ${\${EXPECTED_PACKAGE_ID}}
+          Signing: Persistent Pixel Edition release key
+          Installation: Independent app; does not replace Stable or V2.
+          Purpose: Read-only Android NNAPI device inventory and hardware diagnostics.
+
+          1. Extract this artifact ZIP.
+          2. Install ${\${ARTIFACT_STEM}}.apk.
+          3. Open Settings > Hardware diagnostics.
+          4. Tap Refresh, then Copy report.
+          5. Paste the copied report into the project chat.
+
+          No model download or image generation is required for this first test.
+          EOF
+
+          echo "artifact_name=${\${ARTIFACT_STEM}}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload installable diagnostic APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
