@@ -172,7 +172,7 @@ jobs:
               grep -F 'Library runpath: [$ORIGIN]' <<<"$DYNAMIC_TAGS" >/dev/null
               # Android's dynamic linker accepts either SysV DT_HASH or
               # GNU DT_GNU_HASH. Requiring both rejects valid Android DSOs.
-              if ! grep -Eq '\\((HASH|GNU_HASH)\\).*0x0*[1-9a-fA-F][0-9a-fA-F]*' <<<"$DYNAMIC_TAGS"; then
+              if ! grep -Eq '\((HASH|GNU_HASH)\).*0x0*[1-9a-fA-F][0-9a-fA-F]*' <<<"$DYNAMIC_TAGS"; then
                 echo "::error::No non-zero DT_HASH or DT_GNU_HASH table in ${LIBRARY}"
                 readelf -d "$LIBRARY"
                 exit 1

@@ -246,7 +246,7 @@ jobs:
               exit 1
             fi
             DYNAMIC_TAGS="$(readelf -d "$ELF_CHECK_DIR/$LIBRARY_NAME")"
-            if ! grep -Eq '\\((HASH|GNU_HASH)\\).*0x0*[1-9a-fA-F][0-9a-fA-F]*' <<<"$DYNAMIC_TAGS"; then
+            if ! grep -Eq '\((HASH|GNU_HASH)\).*0x0*[1-9a-fA-F][0-9a-fA-F]*' <<<"$DYNAMIC_TAGS"; then
               echo "::error::$LIBRARY_NAME has no non-zero DT_HASH or DT_GNU_HASH in the packaged APK."
               readelf -d "$ELF_CHECK_DIR/$LIBRARY_NAME"
               exit 1
