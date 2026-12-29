@@ -309,7 +309,25 @@ class StableDiffusionProcessor {
                   previewRgba: previewBytes is Uint8List ? previewBytes : null,
                   previewWidth: message['previewWidth'] as int?,
                   previewHeight: message['previewHeight'] as int?,
+                  previewStatus: message['previewStatus']?.toString(),
                 ));
+              }
+              break;
+            case 'preview_error':
+              final previewError =
+                  message['message']?.toString() ?? 'Unknown native preview error';
+              final previewSteps = message['steps'] as int? ?? 0;
+              if (onProgress != null && previewSteps > 0) {
+                onProgress!(ProgressUpdate(
+                  message['step'] as int? ?? 0,
+                  previewSteps,
+                  (message['time'] as num? ?? 0).toDouble(),
+                  previewStatus: 'error',
+                  previewError: previewError,
+                ));
+              }
+              if (onLog != null) {
+                onLog!(LogMessage(0, 'Live preview error: $previewError'));
               }
               break;
             case 'image':

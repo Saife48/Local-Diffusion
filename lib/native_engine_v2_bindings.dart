@@ -80,26 +80,33 @@ class NativeEngineV2 {
   ) {
     final port = _progressPort;
     if (port == null || event.address == 0) return;
+
+    var step = 0;
+    var steps = 0;
+    var stepSeconds = 0.0;
     try {
       final value = event.ref;
+      step = value.completed;
+      steps = value.total;
       String readText(Pointer<Utf8> pointer) =>
           pointer.address == 0 ? '' : pointer.toDartString();
       final stage = readText(value.stage);
       final detail = readText(value.detail);
       final unit = readText(value.unit);
-      if (stage == 'sampling' && value.total > 0) {
-        var stepSeconds = 0.0;
+      if (stage == 'sampling' && steps > 0) {
         var samplePass = 1;
         Uint8List? previewRgba;
         int? previewWidth;
         int? previewHeight;
+        var previewStatus = 'waiting';
+
         if (value.stageData.address != 0) {
           final sample = value.stageData.cast<_SdSamplingProgress>().ref;
           stepSeconds = sample.stepSeconds;
           samplePass = sample.samplePass;
 
           // The pinned C API lends preview tensors only until this callback
-          // returns. Copy the first denoised frame now before crossing isolates.
+          // returns. Copy the first denoised frame before crossing isolates.
           final frames = sample.denoised;
           final engine = _progressEngine;
           if (engine != null &&
@@ -111,19 +118,28 @@ class NativeEngineV2 {
               previewRgba = preview.toRgba8888();
               previewWidth = preview.width;
               previewHeight = preview.height;
+              previewStatus = 'ready';
+            } else if (step >= 4) {
+              previewStatus = 'unavailable';
             }
+          } else if (step >= 4) {
+            previewStatus = 'unavailable';
           }
+        } else if (step >= 4) {
+          previewStatus = 'unavailable';
         }
+
         port.send({
           'type': 'progress',
-          'step': value.completed,
-          'steps': value.total,
+          'step': step,
+          'steps': steps,
           'time': stepSeconds,
           'samplePass': samplePass,
           'stage': stage,
           'previewRgba': previewRgba,
           'previewWidth': previewWidth,
           'previewHeight': previewHeight,
+          'previewStatus': previewStatus,
         });
       } else {
         port.send({
@@ -135,8 +151,20 @@ class NativeEngineV2 {
           'total': value.total,
         });
       }
-    } catch (_) {
-      // Native callbacks must never allow Dart exceptions to cross the C ABI.
+    } catch (error) {
+      // Never let a Dart exception cross the native callback boundary, but
+      // surface it to Flutter instead of silently losing all diagnostics.
+      try {
+        port.send({
+          'type': 'preview_error',
+          'step': step,
+          'steps': steps,
+          'time': stepSeconds,
+          'message': error.toString(),
+        });
+      } catch (_) {
+        // The receiving isolate may already be shutting down.
+      }
     }
   }
 

@@ -108,6 +108,8 @@ class ProgressUpdate {
   final Uint8List? previewRgba;
   final int? previewWidth;
   final int? previewHeight;
+  final String? previewStatus;
+  final String? previewError;
 
   ProgressUpdate(
     this.step,
@@ -116,6 +118,8 @@ class ProgressUpdate {
     this.previewRgba,
     this.previewWidth,
     this.previewHeight,
+    this.previewStatus,
+    this.previewError,
   }) : progress = totalSteps > 0 ? step / totalSteps : 0;
 }
 

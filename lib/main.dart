@@ -258,6 +258,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
   ui.Image? _livePreviewImage;
   int? _livePreviewStep;
   bool _isLivePreviewVisible = true;
+  String _livePreviewStatus = 'Waiting for the first V2 preview frame…';
   bool _isGeneratedImageVisible = true;
   final Stopwatch _generationStopwatch = Stopwatch();
   double? _stepsPerSecond;
@@ -821,6 +822,15 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
               ? progress.step * 1000000 / elapsedMicros
               : null;
           this.progress = progress.progress;
+          if (progress.previewError != null) {
+            _livePreviewStatus = 'Preview error: ${progress.previewError}';
+          } else if (progress.previewStatus == 'unavailable' &&
+              _livePreviewImage == null) {
+            _livePreviewStatus =
+                'No preview frame received. This model may not support the current projection preview.';
+          } else if (progress.previewStatus == 'ready') {
+            _livePreviewStatus = 'Preview frame received.';
+          }
           status =
               'Generating image... ${(progress.progress * 100).toInt()}% • Step ${progress.step}/${progress.totalSteps} • ${progress.time.toStringAsFixed(1)}s';
         });
@@ -3947,6 +3957,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                       isGenerating = true;
                       _livePreviewImage = null;
                       _livePreviewStep = null;
+                      _livePreviewStatus = _selectedBackend.startsWith('V2 ')
+                          ? 'Waiting for the first V2 preview frame…'
+                          : 'Live preview requires the experimental V2 backend.';
                       // _modelError = ''; // Replaced by _loadingError logic
                       status = 'Generating image...';
                       progress = 0;
@@ -4098,7 +4111,8 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
             ),
             const SizedBox(height: 8),
             Text(status, style: theme.textTheme.p),
-            if (isGenerating && _livePreviewImage != null)
+            if (isGenerating &&
+                PixelEditionPreferences.instance.liveSamplingPreview)
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -4114,7 +4128,9 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                             ),
                           ),
                           Text(
-                            'Step ${_livePreviewStep ?? 0}/$steps',
+                            _livePreviewStep == null
+                                ? 'Waiting'
+                                : 'Step ${_livePreviewStep}/$steps',
                             style: theme.textTheme.muted,
                           ),
                           IconButton(
@@ -4132,7 +4148,7 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                           ),
                         ],
                       ),
-                      if (_isLivePreviewVisible)
+                      if (_isLivePreviewVisible && _livePreviewImage != null)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
                           child: ConstrainedBox(
@@ -4144,6 +4160,17 @@ class _StableDiffusionAppState extends State<StableDiffusionApp>
                                 fit: BoxFit.contain,
                                 filterQuality: FilterQuality.low,
                               ),
+                            ),
+                          ),
+                        ),
+                      if (_isLivePreviewVisible && _livePreviewImage == null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          child: Center(
+                            child: Text(
+                              _livePreviewStatus,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.muted,
                             ),
                           ),
                         ),

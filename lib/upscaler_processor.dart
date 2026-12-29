@@ -142,6 +142,25 @@ class UpscalerProcessor {
     final ReceivePort isolateReceivePort = ReceivePort();
     NativeEngineV2Upscaler? v2Upscaler;
     Pointer<Void> legacyUpscalerCtx = nullptr;
+    var useV2Active = false;
+    String? v2FallbackReason;
+
+    void initializeLegacyCpu() {
+      FFIBindings.initializeBindings('CPU');
+      final modelPathUtf8 = modelPath.toNativeUtf8(allocator: malloc);
+      try {
+        legacyUpscalerCtx = FFIBindings.newUpscalerCtx(
+          modelPathUtf8,
+          nThreads,
+          wtype,
+        );
+      } finally {
+        malloc.free(modelPathUtf8);
+      }
+      if (legacyUpscalerCtx.address == 0) {
+        throw StateError('Legacy CPU upscaler failed to load the model.');
+      }
+    }
 
     try {
       if (!File(modelPath).existsSync()) {
@@ -149,49 +168,47 @@ class UpscalerProcessor {
       }
 
       if (useV2) {
-        final engine = NativeEngineV2.open(
-          v2Library,
-          androidApiLevel: apiLevel,
-        );
-        v2Upscaler = engine.loadUpscaler(
-          modelPath: modelPath,
-          threads: nThreads.clamp(1, 64).toInt(),
-          backend: v2Backend,
-          tileSize: tileSize,
-        );
-        mainSendPort.send(isolateReceivePort.sendPort);
-        mainSendPort.send({
-          'type': 'ready',
-          'scale': v2Upscaler.scale,
-          'backend': 'Native V2 ${v2Upscaler.backend}',
-        });
-      } else {
-        FFIBindings.initializeBindings('CPU');
-        final modelPathUtf8 = modelPath.toNativeUtf8(allocator: malloc);
         try {
-          legacyUpscalerCtx = FFIBindings.newUpscalerCtx(
-            modelPathUtf8,
-            nThreads,
-            wtype,
+          final engine = NativeEngineV2.open(
+            v2Library,
+            androidApiLevel: apiLevel,
           );
-        } finally {
-          malloc.free(modelPathUtf8);
+          v2Upscaler = engine.loadUpscaler(
+            modelPath: modelPath,
+            threads: nThreads.clamp(1, 64).toInt(),
+            backend: v2Backend,
+            tileSize: tileSize,
+          );
+          useV2Active = true;
+        } catch (v2Error) {
+          // A failed experimental V2 load must not disable the existing
+          // upscaler. Retry through the app's original, known CPU backend.
+          v2FallbackReason = v2Error.toString();
+          initializeLegacyCpu();
         }
-        if (legacyUpscalerCtx.address == 0) {
-          throw StateError('Legacy CPU upscaler failed to load the model.');
-        }
-        mainSendPort.send(isolateReceivePort.sendPort);
-        mainSendPort.send({
-          'type': 'ready',
-          'scale': 0,
-          'backend': 'Legacy CPU',
-        });
+      } else {
+        initializeLegacyCpu();
       }
+
+      mainSendPort.send(isolateReceivePort.sendPort);
+      mainSendPort.send({
+        'type': 'ready',
+        'scale': useV2Active ? v2Upscaler!.scale : 0,
+        'backend': useV2Active
+            ? 'Native V2 ${v2Upscaler!.backend}'
+            : v2FallbackReason == null
+                ? 'Legacy CPU'
+                : 'Legacy CPU fallback (V2 unavailable)',
+        'warning': v2FallbackReason,
+      });
     } catch (error) {
+      final fallbackDetails = v2FallbackReason == null
+          ? ''
+          : '\nV2 initialization also failed: $v2FallbackReason';
       mainSendPort.send({
         'type': 'error',
         'message':
-            'Error initializing ${useV2 ? 'Native V2' : 'Legacy CPU'} upscaler: $error',
+            'Error initializing ${useV2 ? 'Native V2 / Legacy CPU fallback' : 'Legacy CPU'} upscaler: $error$fallbackDetails',
       });
       isolateReceivePort.close();
       return;
@@ -216,7 +233,7 @@ class UpscalerProcessor {
             late Uint8List pngBytes;
             var outputScale = 0;
 
-            if (useV2) {
+            if (useV2Active) {
               final upscaler = v2Upscaler;
               if (upscaler == null || upscaler.isClosed) {
                 throw StateError('Native V2 upscaler is not available.');

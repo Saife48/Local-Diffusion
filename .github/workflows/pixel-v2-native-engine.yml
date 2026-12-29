@@ -60,7 +60,7 @@ jobs:
           path: |
             build/native-cpu
             build/native-vulkan
-          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v2-vulkanhpp
+          key: pixel-native-arm64-sdcpp-400a530-ndk27.1.12297006-v3-hash-both
 
       - name: Install build tools
         shell: bash
@@ -116,9 +116,9 @@ jobs:
                 echo "::error::Android API 28 Vulkan stub does not export vkGetPhysicalDeviceFeatures2."
                 exit 1
               fi
-              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-28                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=ON                 -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include"                 -DVulkan_LIBRARY="$VULKAN_LIBRARY"                 -DVulkan_GLSLC_EXECUTABLE="$RUNNER_TEMP/glslc"                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
+              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--hash-style=both                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-28                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=ON                 -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include"                 -DVulkan_LIBRARY="$VULKAN_LIBRARY"                 -DVulkan_GLSLC_EXECUTABLE="$RUNNER_TEMP/glslc"                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
             else
-              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-28                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=OFF                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
+              cmake -S "$SOURCE" -B "$BUILD_DIR" -G Ninja                 -DCMAKE_BUILD_TYPE=Release -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--hash-style=both                 -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"                 -DANDROID_ABI=arm64-v8a                 -DANDROID_PLATFORM=android-28                 -DANDROID_STL=c++_static                 -DCMAKE_POSITION_INDEPENDENT_CODE=ON                 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON                 -DCMAKE_INSTALL_RPATH='$ORIGIN'                 -DSD_BUILD_SHARED_LIBS=ON                 -DSD_BUILD_SHARED_GGML_LIB=ON                 -DSD_BUILD_EXAMPLES=OFF                 -DSD_OPENSSL=OFF                 -DSD_WEBP=OFF                 -DSD_WEBM=OFF                 -DSD_VULKAN=OFF                 -DGGML_NATIVE=OFF                 -DGGML_OPENMP=OFF                 -DGGML_BACKEND_DL=ON                 -DGGML_CPU_ALL_VARIANTS=ON                 -DGGML_CPU_KLEIDIAI=ON
             fi
 
             cmake --build "$BUILD_DIR" --config Release --parallel 2
@@ -144,10 +144,10 @@ jobs:
               patchelf --set-rpath '$ORIGIN' "$LIBRARY"
             done < <(find "$DIST_DIR/lib" -maxdepth 1 -type f -name '*.so' -print0)
 
-            # Remove non-runtime symbols/debug payload; dynamic exports are
-            # checked immediately below after stripping.
+            # Strip debug sections only. Keep all dynamic symbols and ELF hash
+            # tables intact for Android's dynamic linker.
             while IFS= read -r -d '' LIBRARY; do
-              "$LLVM_BIN/llvm-strip" --strip-unneeded "$LIBRARY"
+              "$LLVM_BIN/llvm-strip" --strip-debug "$LIBRARY"
             done < <(find "$DIST_DIR/lib" -maxdepth 1 -type f -name '*.so' -print0)
 
             readelf -d "$MAIN_LIBRARY" > "$DIST_DIR/dynamic-dependencies.txt"
@@ -168,7 +168,16 @@ jobs:
             grep -F "Library soname: [$V2_SONAME]" "$DIST_DIR/dynamic-dependencies.txt"
             grep -F 'Library runpath: [$ORIGIN]' "$DIST_DIR/dynamic-dependencies.txt"
             for LIBRARY in "$DIST_DIR"/lib/*.so; do
-              readelf -d "$LIBRARY" | grep -F 'Library runpath: [$ORIGIN]' >/dev/null
+              DYNAMIC_TAGS="$(readelf -d "$LIBRARY")"
+              grep -F 'Library runpath: [$ORIGIN]' <<<"$DYNAMIC_TAGS" >/dev/null
+              grep -F '(HASH)' <<<"$DYNAMIC_TAGS" >/dev/null || {
+                echo "::error::Missing DT_HASH in ${LIBRARY}"
+                exit 1
+              }
+              grep -F '(GNU_HASH)' <<<"$DYNAMIC_TAGS" >/dev/null || {
+                echo "::error::Missing DT_GNU_HASH in ${LIBRARY}"
+                exit 1
+              }
             done
 
             cat > "$DIST_DIR/BUILD-INFO.txt" <<EOF
@@ -183,6 +192,7 @@ jobs:
           C API: opaque-options / tensor-results API
           Device diagnostics: sd_get_system_info and sd_device_memory
           Unique ELF SONAME: $V2_SONAME (keeps legacy libstable-diffusion.so isolated)
+          Android linker compatibility: both DT_HASH and DT_GNU_HASH are required and verified for every packaged V2 shared library.
           CPU variants: GGML runtime-dispatched CPU backends
           KleidiAI: enabled
           Backend preference: first available Vulkan device, then CPU
