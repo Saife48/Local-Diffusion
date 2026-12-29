@@ -429,7 +429,8 @@ Graph sizedAttentionGraph(const std::string& name,
     bool no = false, yes = true;
     uint32_t adjQ = g.scalar(ANEURALNETWORKS_BOOL, no);
     uint32_t adjK = g.scalar(ANEURALNETWORKS_BOOL, yes);
-    const uint16_t scaleValue = depth == 64 ? 0x3000 : 0x3400;
+    const uint16_t scaleValue = depth == 64 ? 0x3000 :
+        (depth == 32 ? 0x31a8 : 0x3400);
     uint32_t beta = g.scalar(ANEURALNETWORKS_FLOAT16, scaleValue);
     int32_t axis = -1;
     uint32_t softmaxAxis = g.scalar(ANEURALNETWORKS_INT32, axis);
