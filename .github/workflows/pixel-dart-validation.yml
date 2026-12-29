@@ -36,6 +36,7 @@ jobs:
         run: >-
           dart format
           lib/pixel_edition_preferences.dart
+          lib/pixel_cpu_topology.dart
           lib/pixel_settings_page.dart
           lib/pixel_native_memory_policy.dart
           lib/native_engine_v2_memory_profile.dart
@@ -43,17 +44,23 @@ jobs:
           lib/stable_diffusion_processor.dart
           lib/img2img_processor.dart
           test/pixel_native_memory_policy_test.dart
+          test/pixel_cpu_topology_test.dart
 
       - name: Show formatter changes for review
-        run: git diff --unified=3 -- lib/pixel_edition_preferences.dart lib/pixel_settings_page.dart lib/stable_diffusion_processor.dart lib/img2img_processor.dart
+        run: git diff --unified=3 -- lib/pixel_edition_preferences.dart lib/pixel_cpu_topology.dart test/pixel_cpu_topology_test.dart lib/pixel_settings_page.dart lib/stable_diffusion_processor.dart lib/img2img_processor.dart
 
       - name: Analyze isolated memory policy and tests
         run: >-
           flutter analyze
+          lib/pixel_cpu_topology.dart
+          test/pixel_cpu_topology_test.dart
           lib/pixel_native_memory_policy.dart
           lib/native_engine_v2_memory_profile.dart
           lib/native_engine_v2_bindings.dart
           test/pixel_native_memory_policy_test.dart
+
+      - name: Test Pixel CPU topology parser
+        run: flutter test test/pixel_cpu_topology_test.dart
 
       - name: Test Vulkan memory policy
         run: flutter test test/pixel_native_memory_policy_test.dart
