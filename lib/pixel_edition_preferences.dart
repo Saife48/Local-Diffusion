@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'ffi_bindings.dart';
+import 'pixel_cpu_topology.dart';
 
 /// Persistent Pixel Edition appearance and inference preferences.
 ///
@@ -96,19 +97,62 @@ class PixelEditionPreferences extends ChangeNotifier {
     }
   }
 
-  /// Reads the native core count, with a conservative platform fallback.
-  /// The value is clamped to the process-visible processor count.
-  int get detectedCpuCores {
-    final visible = Platform.numberOfProcessors;
+  /// Number of CPUs currently allowed to this app by Android, when readable.
+  int? get androidAllowedCpuSlots =>
+      PixelCpuTopology.readProcessAllowedCpuCount();
+
+  /// Device topology values are diagnostics; they do not override the app mask.
+  int? get devicePossibleCpuSlots =>
+      PixelCpuTopology.readPossibleCpuCount();
+
+  int? get deviceOnlineCpuSlots =>
+      PixelCpuTopology.readOnlineCpuCount();
+
+  int get runtimeProcessorCount => Platform.numberOfProcessors;
+
+  /// Legacy native estimate is retained for comparison, not used to cap workers
+  /// when Android's process CPU mask or online CPU list is available.
+  int? get legacyNativeCoreEstimate {
     try {
-      final nativeCount = FFIBindings.getCores();
-      if (nativeCount > 0) {
-        return nativeCount.clamp(1, visible > 0 ? visible : nativeCount).toInt();
-      }
+      final count = FFIBindings.getCores();
+      return count > 0 ? count : null;
     } catch (_) {
       // FFI may not be initialized yet in tests or non-Android previews.
+      return null;
     }
-    return visible > 0 ? visible : 4;
+  }
+
+  String get cpuDetectionSource {
+    if (androidAllowedCpuSlots != null) {
+      return '/proc/self/status (Cpus_allowed_list)';
+    }
+    if (deviceOnlineCpuSlots != null) {
+      return '/sys/devices/system/cpu/online';
+    }
+    if (runtimeProcessorCount > 0) return 'Dart runtime';
+    if (legacyNativeCoreEstimate != null) return 'legacy native fallback';
+    return 'safe fallback';
+  }
+
+  /// Maximum worker slots currently available to this process.
+  ///
+  /// Prefer Android's effective process CPU mask. The legacy native helper
+  /// estimates physical cores and can under-report on Android devices whose
+  /// topology sysfs files are restricted. It remains visible as a diagnostic.
+  int get detectedCpuCores {
+    final allowed = androidAllowedCpuSlots;
+    if (allowed != null) return allowed.clamp(1, 64).toInt();
+
+    final online = deviceOnlineCpuSlots;
+    if (online != null) return online.clamp(1, 64).toInt();
+
+    final visible = runtimeProcessorCount;
+    if (visible > 0) return visible.clamp(1, 64).toInt();
+
+    final nativeCount = legacyNativeCoreEstimate;
+    if (nativeCount != null) return nativeCount.clamp(1, 64).toInt();
+
+    return 4;
   }
 
   /// Recommended worker count for the selected profile.

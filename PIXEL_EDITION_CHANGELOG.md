@@ -130,3 +130,12 @@ This file records custom changes made on the `pixel-edition` branch. The upstrea
 - Release source changes are committed to `pixel-edition`; `main` remains untouched.
 - The preceding V1.0.3+4 ARM64 build and APK ZIP integrity check passed. That older artifact does not include the V1.3.0 additions.
 - V1.3.0 still requires a fresh Actions build and Pixel 7 Pro runtime testing. Do not treat cloud backup, performance gains, Tensor G2 tuning or GPU acceleration as implemented/validated.
+
+
+## 2026-12-29 — CPU topology detection correction
+
+- Replaced the legacy native physical-core estimate as the primary worker ceiling with Android's read-only `/proc/self/status` `Cpus_allowed_list`.
+- Added device-possible CPU IDs, OS-online CPU IDs, Dart runtime execution units and the legacy native estimate as separate diagnostics in Pixel Edition Settings.
+- The worker ceiling now follows the CPUs currently allowed to the app when procfs is readable; the legacy native estimate remains diagnostic-only because Android topology visibility can make that estimate incomplete.
+- No CPU affinity, clocks, voltage, governors, kernel parameters or system scheduling policy are changed.
+- Device-side confirmation and performance benchmarking remain pending.
