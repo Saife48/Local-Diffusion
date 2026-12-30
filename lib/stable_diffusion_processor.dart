@@ -742,6 +742,15 @@ class StableDiffusionProcessor {
           case 'generate':
             _lastGenerationTime = null;
             _collectedLogs.clear();
+            final routeMessage = useV2
+                ? 'Inference route: Native V2 is active; Tensor G2 NNAPI SiLU diagnostics enabled.'
+                : 'Inference route: Legacy $backendName is active; Tensor G2 NNAPI SiLU offload is NOT RUN.';
+            _collectedLogs.add(routeMessage);
+            mainSendPort.send({
+              'type': 'log',
+              'level': 0,
+              'message': routeMessage,
+            });
 
             if (useV2) {
               if (v2Context == null || v2Context!.isClosed) {
@@ -754,6 +763,9 @@ class StableDiffusionProcessor {
               }
 
               try {
+                // Reset before request validation so every attempted V2 generation
+                // gets a fresh report, including requests rejected by V2.
+                v2Engine!.resetNnapiSiluStats();
                 final prompt = message['prompt']?.toString() ?? '';
                 final unsupported = <String>[];
                 if ((message['inputIdImagesPath']?.toString() ?? '').trim().isNotEmpty) {
@@ -787,7 +799,6 @@ class StableDiffusionProcessor {
                   );
                 }
 
-                v2Engine!.resetNnapiSiluStats();
                 final stopwatch = Stopwatch()..start();
                 final images = v2Context!.generateTextToImage(
                   prompt: prompt,
@@ -853,6 +864,14 @@ class StableDiffusionProcessor {
                   'logs': List<String>.from(_collectedLogs),
                 });
               } catch (e) {
+                final nnapiStats = v2Engine?.nnapiSiluStatsJson ?? '{"backend":"unavailable"}';
+                final statsLine = 'Tensor G2 NNAPI SiLU statistics (generation failed): $nnapiStats';
+                _collectedLogs.add(statsLine);
+                mainSendPort.send({
+                  'type': 'log',
+                  'level': 1,
+                  'message': statsLine,
+                });
                 mainSendPort.send({
                   'type': 'error',
                   'errorType': 'generationError',
