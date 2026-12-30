@@ -377,6 +377,7 @@ class StableDiffusionProcessor {
     bool useV2 = args['useNativeEngineV2'] == true;
     final bool v2Requested = useV2;
     final String backendName = args['backend']?.toString() ?? 'CPU';
+    String activeLegacyBackend = backendName;
     _globalSendPort = mainSendPort;
 
     NativeEngineV2? v2Engine;
@@ -402,6 +403,7 @@ class StableDiffusionProcessor {
               'Native V2 could not be opened; falling back to Legacy CPU: $e',
         });
         useV2 = false;
+        activeLegacyBackend = 'CPU';
       }
     }
 
@@ -528,6 +530,7 @@ class StableDiffusionProcessor {
                 v2Context = null;
                 v2Engine = null;
                 useV2 = false;
+                activeLegacyBackend = 'CPU';
                 try {
                   FFIBindings.initializeBindings('CPU');
                   _logCallbackPtr =
@@ -744,7 +747,7 @@ class StableDiffusionProcessor {
             _collectedLogs.clear();
             final routeMessage = useV2
                 ? 'Inference route: Native V2 is active; Tensor G2 NNAPI SiLU diagnostics enabled.'
-                : 'Inference route: Legacy $backendName is active; Tensor G2 NNAPI SiLU offload is NOT RUN.';
+                : 'Inference route: Legacy $activeLegacyBackend is active; Tensor G2 NNAPI SiLU offload is NOT RUN.';
             _collectedLogs.add(routeMessage);
             mainSendPort.send({
               'type': 'log',
