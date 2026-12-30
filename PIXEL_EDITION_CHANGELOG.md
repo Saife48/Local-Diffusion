@@ -1,3 +1,10 @@
+## V1.5.9 — inference-route and NNAPI offload diagnostics (2026-12-30)
+
+- Every image-generation attempt now logs the actual inference route: Native V2 or Legacy backend. Legacy generations explicitly state that the Tensor G2 NNAPI SiLU experiment did not run.
+- V2 NNAPI statistics are reset before request validation and emitted on both successful and failed generation attempts, preventing missing reports when V2 rejects a request or native inference throws.
+- Expanded the native report with kernel registration attempts/successes/failures, Edge TPU lookup/found/missing counts, CPU fallback time, NNAPI compute time and total custom-kernel time.
+- These are diagnostic changes only. They do not claim or assume an end-to-end speed improvement.
+
 ## V1.5.7 — Tensor G2 workload scaling and GroupNorm isolation (2026-12-29)
 
 - Expanded the NNAPI diffusion-block suite with larger Stable Diffusion 1.x-like residual/SiLU feature tensors (1×64×64×320), medium/large batched matrix multiplications, and medium/large scaled dot-product attention graphs.
