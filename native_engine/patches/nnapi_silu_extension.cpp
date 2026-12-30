@@ -16,7 +16,9 @@ constexpr int64_t kMinimumElements = 65536;
 struct Counters {
     std::atomic<uint64_t> selectedCalls{0}, compiledPlans{0}, compileFailures{0};
     std::atomic<uint64_t> tpuExecutions{0}, executionFailures{0}, cpuFallbacks{0};
-    std::atomic<uint64_t> processedElements{0}, nnapiComputeUs{0}, totalKernelUs{0};
+    std::atomic<uint64_t> registrationAttempts{0}, registrationSuccesses{0}, registrationFailures{0};
+    std::atomic<uint64_t> deviceLookupAttempts{0}, edgeTpuFound{0}, edgeTpuMissing{0};
+    std::atomic<uint64_t> processedElements{0}, nnapiComputeUs{0}, cpuFallbackUs{0}, totalKernelUs{0};
     std::atomic<uint64_t> largestTensorElements{0};
     std::atomic<int> lastNnapiStatus{0}, registrationStatus{0};
 };
@@ -29,6 +31,7 @@ struct SiluPlan {
 };
 
 ANeuralNetworksDevice* findEdgeTpu(int* status) {
+    g.deviceLookupAttempts.fetch_add(1, std::memory_order_relaxed);
     uint32_t count = 0;
     int result = ANeuralNetworks_getDeviceCount(&count);
     if (result != ANEURALNETWORKS_NO_ERROR) { if (status) *status = result; return nullptr; }
@@ -43,10 +46,12 @@ ANeuralNetworksDevice* findEdgeTpu(int* status) {
         if (name && std::strcmp(name, "google-edgetpu") == 0 &&
             type == ANEURALNETWORKS_DEVICE_ACCELERATOR) {
             if (status) *status = ANEURALNETWORKS_NO_ERROR;
+            g.edgeTpuFound.fetch_add(1, std::memory_order_relaxed);
             return device;
         }
     }
     if (status) *status = -10001;
+    g.edgeTpuMissing.fetch_add(1, std::memory_order_relaxed);
     return nullptr;
 }
 
@@ -186,8 +191,13 @@ ggml_status executeSilu(const ggml_ext_execution_context* ctx, ggml_tensor* cons
         }
     }
     if (!usedTpu) {
+        const auto fallbackStart = std::chrono::steady_clock::now();
         g.cpuFallbacks.fetch_add(1, std::memory_order_relaxed);
         cpuSilu(node, input, output, elements);
+        const auto fallbackEnd = std::chrono::steady_clock::now();
+        const auto fallbackUs = std::chrono::duration_cast<std::chrono::microseconds>(
+            fallbackEnd - fallbackStart).count();
+        if (fallbackUs > 0) g.cpuFallbackUs.fetch_add(uint64_t(fallbackUs), std::memory_order_relaxed);
     }
     ggml_backend_tensor_set(node, output.data(), 0, bytes);
     const auto end = std::chrono::steady_clock::now();
@@ -204,7 +214,12 @@ void destroySilu(void* state, void*) { delete static_cast<SiluPlan*>(state); }
 } // namespace
 
 void sd_nnapi_silu_register(ggml_backend_dev_t device) {
-    if (!device) { g.registrationStatus.store(-1, std::memory_order_relaxed); return; }
+    g.registrationAttempts.fetch_add(1, std::memory_order_relaxed);
+    if (!device) {
+        g.registrationFailures.fetch_add(1, std::memory_order_relaxed);
+        g.registrationStatus.store(-1, std::memory_order_relaxed);
+        return;
+    }
     ggml_ext_kernel_desc desc{};
     desc.abi_version = GGML_EXT_ABI_VERSION;
     desc.name = "pixel.tensor_g2.nnapi_silu.v1";
@@ -216,13 +231,17 @@ void sd_nnapi_silu_register(ggml_backend_dev_t device) {
     desc.execute = executeSilu;
     desc.destroy = destroySilu;
     const bool ok = ggml_ext_register_kernel(device, &desc);
+    if (ok) g.registrationSuccesses.fetch_add(1, std::memory_order_relaxed);
+    else g.registrationFailures.fetch_add(1, std::memory_order_relaxed);
     g.registrationStatus.store(ok ? 0 : -2, std::memory_order_relaxed);
 }
 
 extern "C" __attribute__((visibility("default"))) void sd_nnapi_silu_reset_stats(void) {
     g.selectedCalls.store(0); g.compiledPlans.store(0); g.compileFailures.store(0);
     g.tpuExecutions.store(0); g.executionFailures.store(0); g.cpuFallbacks.store(0);
-    g.processedElements.store(0); g.nnapiComputeUs.store(0); g.totalKernelUs.store(0);
+    g.registrationAttempts.store(0); g.registrationSuccesses.store(0); g.registrationFailures.store(0);
+    g.deviceLookupAttempts.store(0); g.edgeTpuFound.store(0); g.edgeTpuMissing.store(0);
+    g.processedElements.store(0); g.nnapiComputeUs.store(0); g.cpuFallbackUs.store(0); g.totalKernelUs.store(0);
     g.largestTensorElements.store(0); g.lastNnapiStatus.store(0);
 }
 extern "C" __attribute__((visibility("default"))) const char* sd_nnapi_silu_stats_json(void) {
@@ -230,6 +249,12 @@ extern "C" __attribute__((visibility("default"))) const char* sd_nnapi_silu_stat
     std::ostringstream j;
     j << "{\"backend\":\"google-edgetpu\""
       << ",\"registrationStatus\":" << g.registrationStatus.load()
+      << ",\"registrationAttempts\":" << g.registrationAttempts.load()
+      << ",\"registrationSuccesses\":" << g.registrationSuccesses.load()
+      << ",\"registrationFailures\":" << g.registrationFailures.load()
+      << ",\"deviceLookupAttempts\":" << g.deviceLookupAttempts.load()
+      << ",\"edgeTpuFound\":" << g.edgeTpuFound.load()
+      << ",\"edgeTpuMissing\":" << g.edgeTpuMissing.load()
       << ",\"selectedKernelCalls\":" << g.selectedCalls.load()
       << ",\"compiledPlans\":" << g.compiledPlans.load()
       << ",\"compileFailures\":" << g.compileFailures.load()
@@ -239,6 +264,7 @@ extern "C" __attribute__((visibility("default"))) const char* sd_nnapi_silu_stat
       << ",\"processedElements\":" << g.processedElements.load()
       << ",\"largestTensorElements\":" << g.largestTensorElements.load()
       << ",\"nnapiComputeMs\":" << (g.nnapiComputeUs.load() / 1000.0)
+      << ",\"cpuFallbackMs\":" << (g.cpuFallbackUs.load() / 1000.0)
       << ",\"totalKernelMs\":" << (g.totalKernelUs.load() / 1000.0)
       << ",\"lastNnapiStatus\":" << g.lastNnapiStatus.load()
       << ",\"minimumElements\":" << kMinimumElements << "}";
