@@ -239,7 +239,8 @@ void sd_nnapi_silu_register(ggml_backend_dev_t device) {
 extern "C" __attribute__((visibility("default"))) void sd_nnapi_silu_reset_stats(void) {
     g.selectedCalls.store(0); g.compiledPlans.store(0); g.compileFailures.store(0);
     g.tpuExecutions.store(0); g.executionFailures.store(0); g.cpuFallbacks.store(0);
-    g.registrationAttempts.store(0); g.registrationSuccesses.store(0); g.registrationFailures.store(0);
+    // Registration counters are process-lifetime diagnostics: registration
+    // happens when GGML backends initialize, before per-generation reset.
     g.deviceLookupAttempts.store(0); g.edgeTpuFound.store(0); g.edgeTpuMissing.store(0);
     g.processedElements.store(0); g.nnapiComputeUs.store(0); g.cpuFallbackUs.store(0); g.totalKernelUs.store(0);
     g.largestTensorElements.store(0); g.lastNnapiStatus.store(0);
